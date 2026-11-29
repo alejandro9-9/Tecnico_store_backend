@@ -18,13 +18,15 @@ Los precios de `model_repair_prices.csv` son referencias de mercado para un tall
 Ejecuta desde `TecFast.Api`:
 
 ```powershell
-$env:STAFF_TOKEN="tec"
-$env:ADMIN_TOKEN="adm"
+$env:STAFF_TOKEN="<clave-aleatoria-exclusiva-para-tecnico>"
+$env:ADMIN_TOKEN="<clave-aleatoria-exclusiva-para-admin>"
 $env:FRONTEND_ORIGIN="http://localhost:5173"
 dotnet run --urls http://localhost:8000
 ```
 
 La API usa EF Core con PostgreSQL mediante Npgsql. Configura `DATABASE_URL` con la cadena de conexión de Neon (se acepta el formato `postgresql://...` que entrega Neon o el formato de parámetros de Npgsql). En el primer arranque crea las tablas y carga el catálogo, modelos y precios iniciales desde los CSV; las cargas son idempotentes. Las entidades y sus relaciones usan claves `Guid`.
+
+`STAFF_TOKEN` y `ADMIN_TOKEN` deben tener valores secretos y distintos. Si falta uno, sus rutas protegidas rechazan el acceso; la API no usa claves predeterminadas.
 
 Render publica esta API como servicio Docker. La base de datos vive en Neon, separada del contenedor, por lo que los datos no dependen del sistema de archivos efímero de Render. En Render configura `DATABASE_URL`, `STAFF_TOKEN`, `ADMIN_TOKEN` y `FRONTEND_ORIGIN`.
 
