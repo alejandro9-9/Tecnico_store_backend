@@ -7,7 +7,7 @@ internal static class RutasAdministracion
     public static void MapearRutasAdministracion(this WebApplication app)
     {
         var group = app.MapGroup("/api/admin")
-            .AddEndpointFilter(new FiltroToken("X-Admin-Token", "ADMIN_TOKEN", "adm"));
+            .AddEndpointFilter(new FiltroToken("X-Admin-Token", "ADMIN_TOKEN"));
         group.MapGet("/appointments", (IServicioAdministracion admin) => Results.Ok(admin.ObtenerCitas()));
         group.MapGet("/model-prices", (IServicioAdministracion admin) => Results.Ok(admin.ObtenerPreciosModelo()));
         group.MapPut("/model-prices", (ActualizarPrecioReparacionModelo request, IServicioAdministracion admin) =>
