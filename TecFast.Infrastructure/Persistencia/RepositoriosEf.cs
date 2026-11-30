@@ -119,8 +119,7 @@ public sealed class RepositorioCitasEf(ContextoTecFast db) : RepositorioBaseEf<C
             .TrimEnd('=').Replace('+', '-').Replace('/', '_') : null;
         var claimHash = claimToken is null ? null : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(claimToken)));
         var entity = new Cita(request.QuoteId, request.CustomerName, request.CustomerPhone, brand, model,
-            issue, scheduledAt, EstadoCita.Requested, request.Notes ?? "", DateTimeOffset.UtcNow, userId, claimHash,
-            userId is null ? request.CustomerEmail?.Trim() : null);
+            issue, scheduledAt, EstadoCita.Requested, request.Notes ?? "", DateTimeOffset.UtcNow, userId, claimHash);
         Db.Citas.Add(entity); Db.SaveChanges();
         return ConvertirRespuesta(entity, false) with { ClaimToken = claimToken };
     }
