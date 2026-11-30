@@ -83,4 +83,35 @@ public sealed class ServicioCitas(
             return ResultadoOperacion<RespuestaCita>.Fail(409, "La solicitud ya cambió de estado o fue liberada.");
         return ResultadoOperacion<RespuestaCita>.Ok(appointments.ObtenerCita(id, includePrice: false)!);
     }
+
+    public ResultadoOperacion<RespuestaCita> CerrarServicio(Guid id, CerrarServicioCita request, Guid technicianId)
+    {
+        if (request.FinalPrice <= 0 || request.FinalPrice > 99999999.99m ||
+            decimal.Round(request.FinalPrice, 2) != request.FinalPrice)
+            return ResultadoOperacion<RespuestaCita>.Fail(422, "Indica un precio final válido en soles, con hasta dos decimales.");
+        var detail = request.ServiceDetail?.Trim();
+        if (string.IsNullOrWhiteSpace(detail) || detail.Length < 5 || detail.Length > 1000)
+            return ResultadoOperacion<RespuestaCita>.Fail(422, "Describe el servicio realizado (entre 5 y 1000 caracteres).");
+        var appointment = appointments.ObtenerCita(id, includePrice: false);
+        if (appointment is null) return ResultadoOperacion<RespuestaCita>.Fail(404, "No se encontró la cita.");
+        if (appointment.TechnicianId != technicianId || appointment.Status != EstadoCita.Confirmed)
+            return ResultadoOperacion<RespuestaCita>.Fail(409, "Solo el técnico asignado puede cerrar una cita confirmada.");
+        if (!appointments.CerrarServicioConfirmado(id, technicianId, request.FinalPrice, detail))
+            return ResultadoOperacion<RespuestaCita>.Fail(409, "El servicio ya fue cerrado o cambió de estado.");
+        return ResultadoOperacion<RespuestaCita>.Ok(appointments.ObtenerCita(id, includePrice: false)!);
+    }
+
+    public ResultadoOperacion<RespuestaCita> CerrarSinServicio(Guid id, CerrarSinServicioCita request, Guid technicianId)
+    {
+        var reason = request.Reason?.Trim();
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length < 5 || reason.Length > 1000)
+            return ResultadoOperacion<RespuestaCita>.Fail(422, "Indica por qué no se realizó la reparación (entre 5 y 1000 caracteres).");
+        var appointment = appointments.ObtenerCita(id, includePrice: false);
+        if (appointment is null) return ResultadoOperacion<RespuestaCita>.Fail(404, "No se encontró la cita.");
+        if (appointment.TechnicianId != technicianId || appointment.Status != EstadoCita.Confirmed)
+            return ResultadoOperacion<RespuestaCita>.Fail(409, "Solo el técnico asignado puede cerrar una cita confirmada sin servicio.");
+        if (!appointments.CerrarSinServicioConfirmado(id, technicianId, reason))
+            return ResultadoOperacion<RespuestaCita>.Fail(409, "La cita ya fue cerrada o cambió de estado.");
+        return ResultadoOperacion<RespuestaCita>.Ok(appointments.ObtenerCita(id, includePrice: false)!);
+    }
 }

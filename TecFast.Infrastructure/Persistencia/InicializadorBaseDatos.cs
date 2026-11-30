@@ -39,6 +39,9 @@ public sealed class InicializadorBaseDatos(ContextoTecFast db)
             ALTER TABLE appointments ADD COLUMN IF NOT EXISTS user_id uuid NULL;
             ALTER TABLE appointments ADD COLUMN IF NOT EXISTS claim_token_hash varchar(64) NULL;
             ALTER TABLE appointments ADD COLUMN IF NOT EXISTS technician_id uuid NULL;
+            ALTER TABLE appointments ADD COLUMN IF NOT EXISTS final_price numeric(12,2) NULL;
+            ALTER TABLE appointments ADD COLUMN IF NOT EXISTS service_detail varchar(1000) NULL;
+            ALTER TABLE appointments ADD COLUMN IF NOT EXISTS completed_at timestamp with time zone NULL;
             DO $$ BEGIN
                 IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE lower(conname) = 'fk_appointments_users_technician_id') THEN
                     ALTER TABLE appointments ADD CONSTRAINT fk_appointments_users_technician_id

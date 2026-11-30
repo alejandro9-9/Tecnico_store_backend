@@ -171,6 +171,27 @@ public sealed class RepositorioCitasEf(ContextoTecFast db) : RepositorioBaseEf<C
         .Where(x => x.Id == id && x.Status == EstadoCita.Requested && x.TechnicianId == technicianId)
         .ExecuteUpdate(setters => setters.SetProperty(x => x.Status, status)) == 1;
 
+    public bool CerrarServicioConfirmado(Guid id, Guid technicianId, decimal finalPrice, string serviceDetail) =>
+        Db.Citas.Where(x => x.Id == id && x.TechnicianId == technicianId &&
+            x.Status == EstadoCita.Confirmed && x.FinalPrice == null)
+            .ExecuteUpdate(setters => setters
+                .SetProperty(x => x.FinalPrice, (decimal?)finalPrice)
+                .SetProperty(x => x.ServiceDetail, serviceDetail)
+                .SetProperty(x => x.CompletedAt, (DateTimeOffset?)DateTimeOffset.UtcNow)
+                .SetProperty(x => x.Status, EstadoCita.Completed)) == 1;
+
+    public bool CerrarSinServicioConfirmado(Guid id, Guid technicianId, string reason) =>
+        Db.Citas.Where(x => x.Id == id && x.TechnicianId == technicianId &&
+            x.Status == EstadoCita.Confirmed && x.FinalPrice == null)
+            .ExecuteUpdate(setters => setters
+                .SetProperty(x => x.ServiceDetail, reason)
+                .SetProperty(x => x.Status, EstadoCita.NoService)) == 1;
+
+    public IReadOnlyList<RespuestaCita> ObtenerServiciosCerrados() => Db.Citas.AsNoTracking()
+        .Where(x => x.Status == EstadoCita.Completed && x.FinalPrice != null)
+        .Include(x => x.Technician).OrderByDescending(x => x.CompletedAt).ToList()
+        .Select(x => ConvertirRespuesta(x, false)).ToList();
+
     public bool ExisteConflictoActivo(DateTimeOffset startsAt, DateTimeOffset endsAt, Guid? excludeId = null) =>
         Db.Citas.AsNoTracking().Where(x => excludeId == null || x.Id != excludeId)
             .AsEnumerable().Any(x => PoliticaCitas.EstaActiva(x.Status) &&
@@ -180,7 +201,9 @@ public sealed class RepositorioCitasEf(ContextoTecFast db) : RepositorioBaseEf<C
         x.CustomerName, x.CustomerPhone, x.Brand, x.Model, x.Issue, x.ScheduledAt, x.Status, x.Notes, x.CreatedAt,
         includePrice ? x.Quote?.MinPrice ?? x.Quote?.MaxPrice : null,
         includePrice && x.Quote?.Reply.Contains("ficticio", StringComparison.OrdinalIgnoreCase) == true,
-        null, x.TechnicianId, x.Technician?.Name);
+        null, x.TechnicianId, x.Technician?.Name, x.FinalPrice, x.ServiceDetail, x.CompletedAt,
+        x.FinalPrice is { } price && x.Status == EstadoCita.Completed
+            ? PoliticaCitas.CalcularPagoTecnico(price) : null);
 }
 
 public sealed class RepositorioBloqueosHorarioEf(ContextoTecFast db) : RepositorioBaseEf<BloqueHorario>(db), IRepositorioBloqueosHorario

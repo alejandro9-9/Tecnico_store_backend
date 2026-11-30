@@ -7,6 +7,10 @@ public sealed record ReglaSintoma(string Kind, string? IssueCode, int Priority, 
 
 public static class PoliticaCitas
 {
+    public const decimal PorcentajeTecnico = 0.30m;
+    public static decimal CalcularPagoTecnico(decimal finalPrice) =>
+        decimal.Round(finalPrice * PorcentajeTecnico, 2, MidpointRounding.AwayFromZero);
+
     private static readonly HashSet<EstadoCita> ActiveStatuses = new()
     {
         EstadoCita.Scheduled, EstadoCita.Confirmed, EstadoCita.Arrived, EstadoCita.Diagnosing,

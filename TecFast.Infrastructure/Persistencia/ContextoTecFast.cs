@@ -72,6 +72,9 @@ public sealed class ContextoTecFast(DbContextOptions<ContextoTecFast> options) :
             entity.HasIndex(x => x.ScheduledAt);
             entity.Property(x => x.UserId).HasColumnName("user_id");
             entity.Property(x => x.TechnicianId).HasColumnName("technician_id");
+            entity.Property(x => x.FinalPrice).HasColumnName("final_price").HasPrecision(12, 2);
+            entity.Property(x => x.ServiceDetail).HasColumnName("service_detail").HasMaxLength(1000);
+            entity.Property(x => x.CompletedAt).HasColumnName("completed_at");
             entity.HasOne(x => x.Technician).WithMany().HasForeignKey(x => x.TechnicianId)
                 .OnDelete(DeleteBehavior.SetNull);
             entity.Property(x => x.ClaimTokenHash).HasColumnName("claim_token_hash").HasMaxLength(64);
