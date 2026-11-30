@@ -7,7 +7,7 @@ internal static class RutasAdministracion
     public static void MapearRutasAdministracion(this WebApplication app)
     {
         var group = app.MapGroup("/api/admin")
-            .AddEndpointFilter(new FiltroToken("X-Admin-Token", "ADMIN_TOKEN"));
+            .AddEndpointFilter(new FiltroToken("X-Admin-Token", "ADMIN_TOKEN", "admin"));
         group.MapGet("/appointments", (IServicioAdministracion admin) => Results.Ok(admin.ObtenerCitas()));
         group.MapGet("/model-prices", (IServicioAdministracion admin) => Results.Ok(admin.ObtenerPreciosModelo()));
         group.MapPut("/model-prices", (ActualizarPrecioReparacionModelo request, IServicioAdministracion admin) =>
@@ -20,5 +20,13 @@ internal static class RutasAdministracion
             var result = admin.EliminarBloqueo(blockId);
             return result.Succeeded ? Results.NoContent() : Results.NotFound(new { detail = result.Error });
         });
+        group.MapGet("/users", (string? search, int? page, int? pageSize, IServicioUsuarios users) =>
+            Results.Ok(users.Buscar(search, page ?? 1, pageSize ?? 10)));
+        group.MapPatch("/users/{userId:guid}/role", (Guid userId, CambiarRolUsuario request,
+            IServicioUsuarios users, IServicioIdentidad identity, HttpContext context) =>
+            Http.Convertir(users.CambiarRol(userId, request.Role, identity.ObtenerUsuario(RutasIdentidad.LeerBearer(context))?.Id)));
+        group.MapPatch("/users/{userId:guid}/block", (Guid userId, CambiarBloqueoUsuario request,
+            IServicioUsuarios users, IServicioIdentidad identity, HttpContext context) =>
+            Http.Convertir(users.CambiarBloqueo(userId, request.IsBlocked, identity.ObtenerUsuario(RutasIdentidad.LeerBearer(context))?.Id)));
     }
 }

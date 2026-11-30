@@ -26,6 +26,7 @@ public sealed class Cita : Entidad
 
     public Guid? QuoteId { get; private set; }
     public Guid? UserId { get; private set; }
+    public Guid? TechnicianId { get; private set; }
     public string? ClaimTokenHash { get; private set; }
     public string CustomerName { get; private set; } = "";
     public string CustomerPhone { get; private set; } = "";
@@ -37,6 +38,7 @@ public sealed class Cita : Entidad
     public string Notes { get; private set; } = "";
     public DateTimeOffset CreatedAt { get; private set; }
     public CotizacionReparacion? Quote { get; private set; }
+    public Usuario? Technician { get; private set; }
 
     public bool Reclamar(Guid userId, string tokenHash)
     {
@@ -46,12 +48,6 @@ public sealed class Cita : Entidad
         return true;
     }
 
-    public bool DecidirDisponibilidad(EstadoCita status)
-    {
-        if (Status != EstadoCita.Requested || status is not (EstadoCita.Confirmed or EstadoCita.Cancelled)) return false;
-        Status = status;
-        return true;
-    }
 }
 
 

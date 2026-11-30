@@ -7,8 +7,6 @@ services:
     dockerContext: .
     healthCheckPath: /health
     envVars:
-      - key: STAFF_TOKEN
-        sync: false
       - key: ADMIN_TOKEN
         sync: false
       - key: FRONTEND_ORIGIN
@@ -16,4 +14,6 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: BOOTSTRAP_ADMIN_EMAIL
         sync: false

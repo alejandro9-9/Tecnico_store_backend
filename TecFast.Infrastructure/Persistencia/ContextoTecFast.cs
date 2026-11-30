@@ -71,8 +71,12 @@ public sealed class ContextoTecFast(DbContextOptions<ContextoTecFast> options) :
                 .HasConversion(value => Estados.ToSnakeCase(value), value => Estados.Parse<EstadoCita>(value));
             entity.HasIndex(x => x.ScheduledAt);
             entity.Property(x => x.UserId).HasColumnName("user_id");
+            entity.Property(x => x.TechnicianId).HasColumnName("technician_id");
+            entity.HasOne(x => x.Technician).WithMany().HasForeignKey(x => x.TechnicianId)
+                .OnDelete(DeleteBehavior.SetNull);
             entity.Property(x => x.ClaimTokenHash).HasColumnName("claim_token_hash").HasMaxLength(64);
             entity.HasIndex(x => x.UserId);
+            entity.HasIndex(x => x.TechnicianId);
         });
         modelBuilder.Entity<Usuario>(entity =>
         {
