@@ -50,7 +50,7 @@ public sealed class ServicioCitas(
         var appointment = appointments.ObtenerCita(id, includePrice: false);
         if (appointment is null) return ResultadoOperacion<RespuestaCita>.Fail(404, "No se encontró la cita.");
         if (!appointments.TomarSolicitudPendiente(id, technicianId))
-            return ResultadoOperacion<RespuestaCita>.Fail(409, "La solicitud ya fue tomada por otro técnico o dejó de estar pendiente.");
+            return ResultadoOperacion<RespuestaCita>.Fail(409, "La solicitud ya fue tomada o tienes otra cita en ese horario.");
         return ResultadoOperacion<RespuestaCita>.Ok(appointments.ObtenerCita(id, includePrice: false)!);
     }
 

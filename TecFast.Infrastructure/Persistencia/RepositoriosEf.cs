@@ -95,10 +95,20 @@ public sealed class RepositorioCitasEf(ContextoTecFast db) : RepositorioBaseEf<C
             .OrderBy(x => x.ScheduledAt).Select(x => ConvertirRespuesta(x, includePrice)).ToList();
 
     public IReadOnlyList<RespuestaCita> ObtenerParaTecnico(Guid technicianId) =>
-        Db.Citas.AsNoTracking()
+        FiltrarDisponiblesParaTecnico(technicianId);
+
+    private IReadOnlyList<RespuestaCita> FiltrarDisponiblesParaTecnico(Guid technicianId)
+    {
+        var appointments = Db.Citas.AsNoTracking()
             .Where(x => (x.Status == EstadoCita.Requested && x.TechnicianId == null) || x.TechnicianId == technicianId)
-            .Include(x => x.Technician).OrderBy(x => x.ScheduledAt).ToList()
+            .Include(x => x.Technician).OrderBy(x => x.ScheduledAt).ToList();
+        var occupied = appointments.Where(x => x.TechnicianId == technicianId &&
+            (x.Status == EstadoCita.Requested || PoliticaCitas.EstaActiva(x.Status))).ToList();
+        return appointments.Where(x => x.TechnicianId == technicianId || !occupied.Any(assigned =>
+            PoliticaCitas.SeSuperponen(x.ScheduledAt, x.ScheduledAt.AddHours(1),
+                assigned.ScheduledAt, assigned.ScheduledAt.AddHours(1))))
             .Select(x => ConvertirRespuesta(x, false)).ToList();
+    }
 
     public RespuestaCita? ObtenerCita(Guid id, bool includePrice) => Db.Citas.AsNoTracking()
         .Include(x => x.Quote).Include(x => x.Technician).FirstOrDefault(x => x.Id == id) is { } appointment ? ConvertirRespuesta(appointment, includePrice) : null;
@@ -124,9 +134,34 @@ public sealed class RepositorioCitasEf(ContextoTecFast db) : RepositorioBaseEf<C
         return true;
     }
 
-    public bool TomarSolicitudPendiente(Guid id, Guid technicianId) => Db.Citas
-        .Where(x => x.Id == id && x.Status == EstadoCita.Requested && x.TechnicianId == null)
-        .ExecuteUpdate(setters => setters.SetProperty(x => x.TechnicianId, (Guid?)technicianId)) == 1;
+    public bool TomarSolicitudPendiente(Guid id, Guid technicianId) =>
+        Db.Database.CreateExecutionStrategy().Execute(() => TomarSolicitudPendienteEnTransaccion(id, technicianId));
+
+    private bool TomarSolicitudPendienteEnTransaccion(Guid id, Guid technicianId)
+    {
+        using var transaction = Db.Database.BeginTransaction();
+        // Serializa las tomas del mismo técnico, incluso si llegan desde varias instancias de la API.
+        var lockKey = BitConverter.ToInt64(technicianId.ToByteArray());
+        Db.Database.ExecuteSqlInterpolated($"SELECT pg_advisory_xact_lock({lockKey})");
+        var scheduledAt = Db.Citas.AsNoTracking()
+            .Where(x => x.Id == id && x.Status == EstadoCita.Requested && x.TechnicianId == null)
+            .Select(x => (DateTimeOffset?)x.ScheduledAt).FirstOrDefault();
+        if (scheduledAt is null) return false;
+
+        var from = scheduledAt.Value.AddHours(-1);
+        var until = scheduledAt.Value.AddHours(1);
+        var occupiedStatuses = new[] { EstadoCita.Requested, EstadoCita.Scheduled, EstadoCita.Confirmed,
+            EstadoCita.Arrived, EstadoCita.Diagnosing, EstadoCita.AwaitingApproval, EstadoCita.WaitingParts,
+            EstadoCita.InRepair, EstadoCita.ReadyForPickup };
+        if (Db.Citas.AsNoTracking().Any(x => x.TechnicianId == technicianId &&
+            occupiedStatuses.Contains(x.Status) && x.ScheduledAt > from && x.ScheduledAt < until)) return false;
+
+        var updated = Db.Citas.Where(x => x.Id == id && x.Status == EstadoCita.Requested && x.TechnicianId == null)
+            .ExecuteUpdate(setters => setters.SetProperty(x => x.TechnicianId, (Guid?)technicianId));
+        if (updated != 1) return false;
+        transaction.Commit();
+        return true;
+    }
 
     public bool LiberarSolicitudPendiente(Guid id, Guid technicianId) => Db.Citas
         .Where(x => x.Id == id && x.Status == EstadoCita.Requested && x.TechnicianId == technicianId)
