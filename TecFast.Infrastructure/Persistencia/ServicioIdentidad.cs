@@ -2,12 +2,13 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Net.Mail;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using TecFast.Application;
 using TecFast.Domain.Entidades;
 
 namespace TecFast.Infrastructure.Persistencia;
 
-public sealed class ServicioIdentidad(ContextoTecFast db) : IServicioIdentidad
+public sealed class ServicioIdentidad(ContextoTecFast db, IConfiguration configuration) : IServicioIdentidad
 {
     public SesionCreada IniciarConGoogle(string subject, string email, string name)
     {
@@ -24,6 +25,12 @@ public sealed class ServicioIdentidad(ContextoTecFast db) : IServicioIdentidad
             user.UpdateProfile(email, name);
         }
         if (user.IsBlocked) throw new AccesoBloqueadoException();
+
+        var bootstrapEmail = configuration["BOOTSTRAP_ADMIN_EMAIL"]?.Trim();
+        if (!string.IsNullOrWhiteSpace(bootstrapEmail) &&
+            string.Equals(email.Trim(), bootstrapEmail, StringComparison.OrdinalIgnoreCase) &&
+            !db.Usuarios.Any(x => x.Role == "admin"))
+            user.CambiarRol("admin");
 
         return CrearSesion(user);
     }
