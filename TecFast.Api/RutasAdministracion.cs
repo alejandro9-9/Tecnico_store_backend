@@ -21,8 +21,10 @@ internal static class RutasAdministracion
             var result = admin.EliminarBloqueo(blockId);
             return result.Succeeded ? Results.NoContent() : Results.NotFound(new { detail = result.Error });
         });
-        group.MapGet("/users", (string? search, int? page, int? pageSize, IServicioUsuarios users) =>
-            Results.Ok(users.Buscar(search, page ?? 1, pageSize ?? 10)));
+        group.MapGet("/users", (string? search, string? role, int? page, int? pageSize, IServicioUsuarios users) =>
+            !string.IsNullOrWhiteSpace(role) && role is not ("client" or "staff" or "admin")
+                ? Results.Json(new { detail = "El rol debe ser cliente, técnico o administrador." }, statusCode: 422)
+                : Results.Ok(users.Buscar(search, role, page ?? 1, pageSize ?? 10)));
         group.MapPatch("/users/{userId:guid}/role", (Guid userId, CambiarRolUsuario request,
             IServicioUsuarios users, IServicioIdentidad identity, HttpContext context) =>
             Http.Convertir(users.CambiarRol(userId, request.Role, identity.ObtenerUsuario(RutasIdentidad.LeerBearer(context))?.Id)));

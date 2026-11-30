@@ -6,7 +6,7 @@ namespace TecFast.Infrastructure.Persistencia;
 
 public sealed class ServicioUsuarios(ContextoTecFast db) : IServicioUsuarios
 {
-    public PaginaUsuarios Buscar(string? search, int page, int pageSize)
+    public PaginaUsuarios Buscar(string? search, string? role, int page, int pageSize)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 50);
@@ -18,6 +18,7 @@ public sealed class ServicioUsuarios(ContextoTecFast db) : IServicioUsuarios
             query = query.Where(user => EF.Functions.ILike(user.Email, $"%{term}%") ||
                 EF.Functions.ILike(user.Name, $"%{term}%"));
         }
+        if (!string.IsNullOrWhiteSpace(role)) query = query.Where(user => user.Role == role);
         var total = query.Count();
         page = Math.Min(page, Math.Max(1, (total + pageSize - 1) / pageSize));
         var items = query.OrderByDescending(user => user.CreatedAt).ThenBy(user => user.Id)
