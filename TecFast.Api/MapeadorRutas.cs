@@ -8,5 +8,6 @@ internal static class MapeadorRutas
         app.MapearRutasIdentidad();
         app.MapearRutasTecnico();
         app.MapearRutasAdministracion();
+        app.MapearRutasRecordatorios();
     }
 }

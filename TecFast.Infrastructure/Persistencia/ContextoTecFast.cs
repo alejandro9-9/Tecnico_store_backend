@@ -65,6 +65,7 @@ public sealed class ContextoTecFast(DbContextOptions<ContextoTecFast> options) :
             entity.HasKey(x => x.Id);
             entity.Property(x => x.CustomerName).HasMaxLength(120).IsRequired();
             entity.Property(x => x.CustomerPhone).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.CustomerEmail).HasColumnName("customer_email").HasMaxLength(320);
             entity.Property(x => x.Brand).HasMaxLength(80).IsRequired();
             entity.Property(x => x.Model).HasMaxLength(120).IsRequired();
             entity.Property(x => x.Issue).HasMaxLength(500).IsRequired();
@@ -76,6 +77,8 @@ public sealed class ContextoTecFast(DbContextOptions<ContextoTecFast> options) :
             entity.Property(x => x.FinalPrice).HasColumnName("final_price").HasPrecision(12, 2);
             entity.Property(x => x.ServiceDetail).HasColumnName("service_detail").HasMaxLength(1000);
             entity.Property(x => x.CompletedAt).HasColumnName("completed_at");
+            entity.Property(x => x.ReminderMessageId).HasColumnName("reminder_message_id").HasMaxLength(255);
+            entity.Property(x => x.ReminderSentAt).HasColumnName("reminder_sent_at");
             entity.HasOne(x => x.Technician).WithMany().HasForeignKey(x => x.TechnicianId)
                 .OnDelete(DeleteBehavior.SetNull);
             entity.Property(x => x.ClaimTokenHash).HasColumnName("claim_token_hash").HasMaxLength(64);
@@ -118,6 +121,7 @@ public sealed class ContextoTecFast(DbContextOptions<ContextoTecFast> options) :
             entity.Property(x => x.ExpiresAt).HasColumnName("expires_at");
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
             entity.Property(x => x.UsedAt).HasColumnName("used_at");
+            entity.Property(x => x.FailedAttempts).HasColumnName("failed_attempts").HasDefaultValue(0);
             entity.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<BloqueHorario>(entity =>

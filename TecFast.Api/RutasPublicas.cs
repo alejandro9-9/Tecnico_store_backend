@@ -18,8 +18,8 @@ internal static class RutasPublicas
             var user = string.IsNullOrEmpty(authorization) ? null : identity.ObtenerUsuario(RutasIdentidad.LeerBearer(context));
             if (!string.IsNullOrEmpty(authorization) && user is null) return Results.Unauthorized();
             var result = appointments.Crear(request, user?.Id);
-            if (result.Succeeded && user is not null)
-                await notifier.EnviarAsync(result.Value!.Id, "Recibimos tu solicitud de cita");
+            if (result.Succeeded)
+                await notifier.EnviarAsync(result.Value!.Id, EventoCita.Solicitada);
             return Http.Convertir(result, appointment => $"/api/appointments/{appointment.Id}");
         });
     }

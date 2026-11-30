@@ -42,14 +42,19 @@ public sealed class InicializadorBaseDatos(ContextoTecFast db)
                 token_hash varchar(64) NOT NULL UNIQUE,
                 expires_at timestamp with time zone NOT NULL,
                 created_at timestamp with time zone NOT NULL,
-                used_at timestamp with time zone NULL
+                used_at timestamp with time zone NULL,
+                failed_attempts integer NOT NULL DEFAULT 0
             );
             ALTER TABLE appointments ADD COLUMN IF NOT EXISTS user_id uuid NULL;
+            ALTER TABLE appointments ADD COLUMN IF NOT EXISTS customer_email varchar(320) NULL;
             ALTER TABLE appointments ADD COLUMN IF NOT EXISTS claim_token_hash varchar(64) NULL;
             ALTER TABLE appointments ADD COLUMN IF NOT EXISTS technician_id uuid NULL;
             ALTER TABLE appointments ADD COLUMN IF NOT EXISTS final_price numeric(12,2) NULL;
             ALTER TABLE appointments ADD COLUMN IF NOT EXISTS service_detail varchar(1000) NULL;
             ALTER TABLE appointments ADD COLUMN IF NOT EXISTS completed_at timestamp with time zone NULL;
+            ALTER TABLE appointments ADD COLUMN IF NOT EXISTS reminder_message_id varchar(255) NULL;
+            ALTER TABLE appointments ADD COLUMN IF NOT EXISTS reminder_sent_at timestamp with time zone NULL;
+            ALTER TABLE password_reset_tokens ADD COLUMN IF NOT EXISTS failed_attempts integer NOT NULL DEFAULT 0;
             DO $$ BEGIN
                 IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE lower(conname) = 'fk_appointments_users_technician_id') THEN
                     ALTER TABLE appointments ADD CONSTRAINT fk_appointments_users_technician_id

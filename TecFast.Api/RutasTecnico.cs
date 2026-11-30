@@ -17,26 +17,40 @@ internal static class RutasTecnico
             IServicioCitas appointments) =>
             Http.Convertir(appointments.LiberarSolicitud(appointmentId, FiltroTecnicoCuenta.ObtenerId(context))));
         group.MapPatch("/appointments/{appointmentId:guid}", async (Guid appointmentId, ActualizarDisponibilidadCita request,
-            HttpContext context, IServicioCitas appointments, INotificadorCitas notifier) =>
+            HttpContext context, IServicioCitas appointments, INotificadorCitas notifier,
+            IPlanificadorRecordatorios reminders) =>
         {
             var result = appointments.DecidirDisponibilidad(appointmentId, request.Status, FiltroTecnicoCuenta.ObtenerId(context));
             if (result.Succeeded)
-                await notifier.EnviarAsync(appointmentId, result.Value!.Status == TecFast.Domain.EstadoCita.Confirmed
-                    ? "El técnico confirmó el horario" : "El técnico no pudo confirmar el horario");
+            {
+                var confirmed = result.Value!.Status == TecFast.Domain.EstadoCita.Confirmed;
+                await notifier.EnviarAsync(appointmentId, confirmed ? EventoCita.Confirmada : EventoCita.Rechazada);
+                if (confirmed) await reminders.PlanificarCitaAsync(appointmentId);
+            }
             return Http.Convertir(result);
         });
         group.MapPost("/appointments/{appointmentId:guid}/complete", async (Guid appointmentId, CerrarServicioCita request,
-            HttpContext context, IServicioCitas appointments, INotificadorCitas notifier) =>
+            HttpContext context, IServicioCitas appointments, INotificadorCitas notifier,
+            IPlanificadorRecordatorios reminders) =>
         {
             var result = appointments.CerrarServicio(appointmentId, request, FiltroTecnicoCuenta.ObtenerId(context));
-            if (result.Succeeded) await notifier.EnviarAsync(appointmentId, "Tu reparación fue registrada como completada");
+            if (result.Succeeded)
+            {
+                await reminders.CancelarCitaAsync(appointmentId);
+                await notifier.EnviarAsync(appointmentId, EventoCita.Completada);
+            }
             return Http.Convertir(result);
         });
         group.MapPost("/appointments/{appointmentId:guid}/close-without-service", async (Guid appointmentId,
-            CerrarSinServicioCita request, HttpContext context, IServicioCitas appointments, INotificadorCitas notifier) =>
+            CerrarSinServicioCita request, HttpContext context, IServicioCitas appointments, INotificadorCitas notifier,
+            IPlanificadorRecordatorios reminders) =>
         {
             var result = appointments.CerrarSinServicio(appointmentId, request, FiltroTecnicoCuenta.ObtenerId(context));
-            if (result.Succeeded) await notifier.EnviarAsync(appointmentId, "La cita se cerró sin reparación");
+            if (result.Succeeded)
+            {
+                await reminders.CancelarCitaAsync(appointmentId);
+                await notifier.EnviarAsync(appointmentId, EventoCita.SinReparacion);
+            }
             return Http.Convertir(result);
         });
     }

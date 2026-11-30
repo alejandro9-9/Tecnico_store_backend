@@ -28,6 +28,7 @@ public static class RegistroDependencias
         services.AddScoped<TecFast.Application.IServicioUsuarios, ServicioUsuarios>();
         services.AddScoped<TecFast.Application.IServicioRecuperacion, ServicioRecuperacion>();
         services.AddScoped<TecFast.Application.INotificadorCitas, NotificadorCitas>();
+        services.AddScoped<TecFast.Application.IPlanificadorRecordatorios, PlanificadorRecordatorios>();
         return services;
     }
 }

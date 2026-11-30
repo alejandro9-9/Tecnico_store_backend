@@ -75,20 +75,22 @@ internal static class RutasIdentidad
             CancellationToken cancellationToken) =>
         {
             context.Response.Headers.CacheControl = "no-store";
-            if (!correo.EstaConfigurado)
+            if (!correo.EstaConfigurado || !recovery.EstaConfigurado)
                 return Results.Json(new { detail = "La recuperación por correo todavía no está configurada." }, statusCode: 503);
             await recovery.SolicitarAsync(request.Email, cancellationToken);
-            return Results.Ok(new { message = "Si existe una cuenta con contraseña para ese correo, recibirás un enlace para restablecerla." });
+            return Results.Ok(new { message = "Si existe una cuenta con contraseña para ese correo, recibirás un código de seis dígitos." });
         }).RequireRateLimiting("password-recovery");
 
         app.MapPost("/api/auth/password/reset", (RestablecerPassword request,
             IServicioRecuperacion recovery, HttpContext context) =>
         {
             context.Response.Headers.CacheControl = "no-store";
+            if (!recovery.EstaConfigurado)
+                return Results.Json(new { detail = "La recuperación por correo todavía no está configurada." }, statusCode: 503);
             try
             {
-                return recovery.Restablecer(request.Token, request.Password) ? Results.NoContent() :
-                    Results.Json(new { detail = "El enlace venció o ya fue utilizado. Solicita uno nuevo." }, statusCode: 400);
+                return recovery.Restablecer(request.Email, request.Code, request.Password) ? Results.NoContent() :
+                    Results.Json(new { detail = "El código no es válido, venció o agotó sus intentos. Solicita uno nuevo." }, statusCode: 400);
             }
             catch (DatosCuentaInvalidosException error)
             {
@@ -118,13 +120,15 @@ internal static class RutasIdentidad
         });
 
         app.MapPost("/api/me/appointments/claim", async (ReclamarCita request, HttpContext context,
-            IServicioIdentidad identity, IServicioCitas appointments, INotificadorCitas notifier) =>
+            IServicioIdentidad identity, IServicioCitas appointments, INotificadorCitas notifier,
+            IPlanificadorRecordatorios reminders) =>
         {
             var user = identity.ObtenerUsuario(LeerBearer(context));
             if (user is null) return Results.Unauthorized();
             if (!appointments.Reclamar(request.AppointmentId, request.ClaimToken ?? "", user.Id))
                 return Results.Json(new { detail = "No se pudo vincular esta cita con tu cuenta." }, statusCode: 409);
-            await notifier.EnviarAsync(request.AppointmentId, "Tu cita quedó vinculada a tu cuenta");
+            await notifier.EnviarAsync(request.AppointmentId, EventoCita.Vinculada);
+            await reminders.PlanificarCitaAsync(request.AppointmentId);
             return Results.NoContent();
         });
     }

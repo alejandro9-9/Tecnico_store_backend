@@ -19,5 +19,6 @@ public sealed class TokenRecuperacion : Entidad
     public DateTimeOffset ExpiresAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? UsedAt { get; private set; }
+    public int FailedAttempts { get; private set; }
     public Usuario User { get; private set; } = null!;
 }

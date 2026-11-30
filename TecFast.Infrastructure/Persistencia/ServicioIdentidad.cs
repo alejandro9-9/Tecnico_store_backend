@@ -40,8 +40,8 @@ public sealed class ServicioIdentidad(ContextoTecFast db, IConfiguration configu
         var email = NormalizarCorreo(request.Email);
         if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length < 2 || request.Name.Length > 160)
             throw new DatosCuentaInvalidosException("Escribe un nombre de 2 a 160 caracteres.");
-        if (request.Password is null || request.Password.Length < 12 || request.Password.Length > 128)
-            throw new DatosCuentaInvalidosException("La contraseña debe tener entre 12 y 128 caracteres.");
+        if (request.Password is null || request.Password.Length < 8 || request.Password.Length > 128)
+            throw new DatosCuentaInvalidosException("La contraseña debe tener entre 8 y 128 caracteres.");
         if (db.Usuarios.Any(x => x.Email.ToLower() == email))
             throw new CuentaExistenteException("Esta dirección ya tiene una cuenta. Inicia sesión con su método de acceso.");
 
