@@ -13,8 +13,7 @@ public sealed record ActualizarPrecioReparacionModelo(string Brand, string Model
 public sealed record RespuestaPrecioReparacionModeloAdmin(string Brand, string Model, string RepairCode, string RepairName,
     decimal Price, string Currency, string VerifiedOn);
 public sealed record NuevaCita(Guid? QuoteId, string CustomerName, string CustomerPhone,
-    string Brand, string Model, string Issue, DateTimeOffset ScheduledAt, string Notes = "",
-    string? CustomerEmail = null);
+    string Brand, string Model, string Issue, DateTimeOffset ScheduledAt, string Notes = "");
 public sealed record ActualizarDisponibilidadCita(string Status);
 public sealed record CerrarServicioCita(decimal FinalPrice, string ServiceDetail);
 public sealed record CerrarSinServicioCita(string Reason);

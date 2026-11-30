@@ -37,13 +37,13 @@ public sealed class PlanificadorRecordatorios(ContextoTecFast db, ICorreoTransac
             var ahora = DateTimeOffset.UtcNow;
             var limite = ahora.Add(VentanaProgramacion).AddHours(1);
             var cancelaciones = await db.Citas.AsNoTracking()
-                .Where(x => x.ReminderMessageId != null && x.Status != EstadoCita.Confirmed)
+                .Where(x => x.ReminderMessageId != null && (x.Status != EstadoCita.Confirmed || x.UserId == null))
                 .OrderBy(x => x.ScheduledAt).Select(x => x.Id).Take(100).ToListAsync(cancellationToken);
             foreach (var id in cancelaciones)
                 await CancelarSinBloqueoAsync(id, cancellationToken);
 
             var pendientes = await db.Citas.AsNoTracking()
-                .Where(x => x.Status == EstadoCita.Confirmed && (x.UserId != null || x.CustomerEmail != null) &&
+                .Where(x => x.Status == EstadoCita.Confirmed && x.UserId != null &&
                     x.ScheduledAt > ahora && x.ScheduledAt <= limite &&
                     x.ReminderMessageId == null && x.ReminderSentAt == null)
                 .OrderBy(x => x.ScheduledAt).Select(x => x.Id).Take(100).ToListAsync(cancellationToken);
@@ -60,30 +60,20 @@ public sealed class PlanificadorRecordatorios(ContextoTecFast db, ICorreoTransac
         {
             var ahora = DateTimeOffset.UtcNow;
             var cita = await db.Citas.AsNoTracking().Where(x => x.Id == citaId &&
-                x.Status == EstadoCita.Confirmed && (x.UserId != null || x.CustomerEmail != null) &&
+                x.Status == EstadoCita.Confirmed && x.UserId != null &&
                 x.ScheduledAt > ahora && x.ReminderMessageId == null && x.ReminderSentAt == null)
-                .Select(x => new { x.Id, x.UserId, x.CustomerName, x.CustomerEmail, x.Brand, x.Model, x.Issue, x.ScheduledAt })
+                .Select(x => new { x.Id, x.UserId, x.Brand, x.Model, x.Issue, x.ScheduledAt })
                 .FirstOrDefaultAsync(cancellationToken);
             if (cita is null) return;
             var enviarEn = cita.ScheduledAt.AddHours(-1);
             if (enviarEn > ahora.Add(VentanaProgramacion)) return;
-            string? destinatario;
-            string nombreCompleto;
-            if (cita.UserId is { } userId)
-            {
-                var usuario = await db.Usuarios.AsNoTracking()
-                    .Where(x => x.Id == userId && !x.IsBlocked)
-                    .Select(x => new { x.Name, x.Email }).FirstOrDefaultAsync(cancellationToken);
-                if (usuario is null) return;
-                destinatario = usuario.Email;
-                nombreCompleto = usuario.Name;
-            }
-            else
-            {
-                destinatario = cita.CustomerEmail;
-                nombreCompleto = cita.CustomerName;
-            }
-            if (string.IsNullOrWhiteSpace(destinatario)) return;
+            if (cita.UserId is not { } userId) return;
+            var usuario = await db.Usuarios.AsNoTracking()
+                .Where(x => x.Id == userId && !x.IsBlocked)
+                .Select(x => new { x.Name, x.Email }).FirstOrDefaultAsync(cancellationToken);
+            if (usuario is null || string.IsNullOrWhiteSpace(usuario.Email)) return;
+            var destinatario = usuario.Email;
+            var nombreCompleto = usuario.Name;
             var nombre = nombreCompleto.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? nombreCompleto;
             var fecha = cita.ScheduledAt.ToOffset(TimeSpan.FromHours(-5)).ToString("dd/MM/yyyy 'a las' HH:mm");
             var texto = $"Hola {nombre}, te recordamos tu cita de TecFast para {cita.Brand} {cita.Model} " +

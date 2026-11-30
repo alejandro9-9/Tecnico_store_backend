@@ -14,26 +14,15 @@ public sealed class NotificadorCitas(ContextoTecFast db, ICorreoTransaccional co
         try
         {
             var cita = await db.Citas.AsNoTracking().Where(x => x.Id == citaId)
-                .Select(x => new { x.Id, x.UserId, x.CustomerName, x.CustomerEmail, x.Brand, x.Model, x.Issue, x.ScheduledAt,
+                .Select(x => new { x.Id, x.UserId, x.Brand, x.Model, x.Issue, x.ScheduledAt,
                     Tecnico = x.Technician == null ? null : x.Technician.Name, x.FinalPrice, x.ServiceDetail })
                 .FirstOrDefaultAsync(cancellationToken);
-            if (cita is null) return;
-            string? destinatario;
-            string nombreCompleto;
-            if (cita.UserId is { } userId)
-            {
-                var user = await db.Usuarios.AsNoTracking().Where(x => x.Id == userId && !x.IsBlocked)
-                    .Select(x => new { x.Email, x.Name }).FirstOrDefaultAsync(cancellationToken);
-                if (user is null) return;
-                destinatario = user.Email;
-                nombreCompleto = user.Name;
-            }
-            else
-            {
-                destinatario = cita.CustomerEmail;
-                nombreCompleto = cita.CustomerName;
-            }
-            if (string.IsNullOrWhiteSpace(destinatario)) return;
+            if (cita?.UserId is not { } userId) return;
+            var user = await db.Usuarios.AsNoTracking().Where(x => x.Id == userId && !x.IsBlocked)
+                .Select(x => new { x.Email, x.Name }).FirstOrDefaultAsync(cancellationToken);
+            if (user is null || string.IsNullOrWhiteSpace(user.Email)) return;
+            var destinatario = user.Email;
+            var nombreCompleto = user.Name;
             var fecha = cita.ScheduledAt.ToOffset(TimeSpan.FromHours(-5)).ToString("dd/MM/yyyy 'a las' HH:mm");
             var nombre = nombreCompleto.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? nombreCompleto;
             var datos = $"\n\nCita: #{cita.Id}\nEquipo: {cita.Brand} {cita.Model}\nServicio: {cita.Issue}\nFecha y hora: {fecha} (Perú).";

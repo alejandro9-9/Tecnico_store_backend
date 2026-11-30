@@ -1,5 +1,4 @@
 using TecFast.Domain;
-using System.Net.Mail;
 
 namespace TecFast.Application;
 
@@ -15,10 +14,6 @@ public sealed class ServicioCitas(
             return ResultadoOperacion<RespuestaCita>.Fail(422, "Indica el nombre del cliente.");
         if (string.IsNullOrWhiteSpace(request.CustomerPhone) || request.CustomerPhone.Length < 7 || request.CustomerPhone.Length > 30)
             return ResultadoOperacion<RespuestaCita>.Fail(422, "Indica un número de celular válido.");
-        if (userId is null && !string.IsNullOrWhiteSpace(request.CustomerEmail) &&
-            (request.CustomerEmail.Length > 320 || !MailAddress.TryCreate(request.CustomerEmail.Trim(), out var email) ||
-             email.Address != request.CustomerEmail.Trim()))
-            return ResultadoOperacion<RespuestaCita>.Fail(422, "Indica un correo electrónico válido para recibir avisos de tu cita.");
         if (string.IsNullOrWhiteSpace(request.Brand) || string.IsNullOrWhiteSpace(request.Model) || string.IsNullOrWhiteSpace(request.Issue))
             return ResultadoOperacion<RespuestaCita>.Fail(422, "Completa el teléfono y la reparación antes de solicitar la cita.");
 
