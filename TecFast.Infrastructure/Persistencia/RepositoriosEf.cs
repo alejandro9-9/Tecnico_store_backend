@@ -86,16 +86,22 @@ public sealed class RepositorioCotizacionesEf(ContextoTecFast db) : RepositorioB
 public sealed class RepositorioCitasEf(ContextoTecFast db) : RepositorioBaseEf<Cita>(db), IRepositorioCitas
 {
     public IReadOnlyList<RespuestaCita> ObtenerDelCliente(Guid userId) =>
-        Db.Citas.AsNoTracking().Where(x => x.UserId == userId).Include(x => x.Quote)
+        Db.Citas.AsNoTracking().Where(x => x.UserId == userId).Include(x => x.Quote).Include(x => x.Technician)
             .OrderByDescending(x => x.ScheduledAt).ToList()
             .Select(x => ConvertirRespuesta(x, false)).ToList();
 
     public IReadOnlyList<RespuestaCita> ObtenerCitas(bool includePrice) =>
-        Db.Citas.AsNoTracking().Include(x => x.Quote).ToList()
+        Db.Citas.AsNoTracking().Include(x => x.Quote).Include(x => x.Technician).ToList()
             .OrderBy(x => x.ScheduledAt).Select(x => ConvertirRespuesta(x, includePrice)).ToList();
 
+    public IReadOnlyList<RespuestaCita> ObtenerParaTecnico(Guid technicianId) =>
+        Db.Citas.AsNoTracking()
+            .Where(x => (x.Status == EstadoCita.Requested && x.TechnicianId == null) || x.TechnicianId == technicianId)
+            .Include(x => x.Technician).OrderBy(x => x.ScheduledAt).ToList()
+            .Select(x => ConvertirRespuesta(x, false)).ToList();
+
     public RespuestaCita? ObtenerCita(Guid id, bool includePrice) => Db.Citas.AsNoTracking()
-        .Include(x => x.Quote).FirstOrDefault(x => x.Id == id) is { } appointment ? ConvertirRespuesta(appointment, includePrice) : null;
+        .Include(x => x.Quote).Include(x => x.Technician).FirstOrDefault(x => x.Id == id) is { } appointment ? ConvertirRespuesta(appointment, includePrice) : null;
 
     public RespuestaCita Crear(NuevaCita request, string brand, string model, string issue, DateTimeOffset scheduledAt, Guid? userId)
     {
@@ -118,12 +124,17 @@ public sealed class RepositorioCitasEf(ContextoTecFast db) : RepositorioBaseEf<C
         return true;
     }
 
-    public bool ActualizarEstadoPendiente(Guid id, EstadoCita status)
-    {
-        var appointment = Db.Citas.FirstOrDefault(x => x.Id == id);
-        if (appointment is null || !appointment.DecidirDisponibilidad(status)) return false;
-        Db.SaveChanges(); return true;
-    }
+    public bool TomarSolicitudPendiente(Guid id, Guid technicianId) => Db.Citas
+        .Where(x => x.Id == id && x.Status == EstadoCita.Requested && x.TechnicianId == null)
+        .ExecuteUpdate(setters => setters.SetProperty(x => x.TechnicianId, (Guid?)technicianId)) == 1;
+
+    public bool LiberarSolicitudPendiente(Guid id, Guid technicianId) => Db.Citas
+        .Where(x => x.Id == id && x.Status == EstadoCita.Requested && x.TechnicianId == technicianId)
+        .ExecuteUpdate(setters => setters.SetProperty(x => x.TechnicianId, (Guid?)null)) == 1;
+
+    public bool ActualizarEstadoPendiente(Guid id, Guid technicianId, EstadoCita status) => Db.Citas
+        .Where(x => x.Id == id && x.Status == EstadoCita.Requested && x.TechnicianId == technicianId)
+        .ExecuteUpdate(setters => setters.SetProperty(x => x.Status, status)) == 1;
 
     public bool ExisteConflictoActivo(DateTimeOffset startsAt, DateTimeOffset endsAt, Guid? excludeId = null) =>
         Db.Citas.AsNoTracking().Where(x => excludeId == null || x.Id != excludeId)
@@ -133,7 +144,8 @@ public sealed class RepositorioCitasEf(ContextoTecFast db) : RepositorioBaseEf<C
     private static RespuestaCita ConvertirRespuesta(Cita x, bool includePrice) => new(x.Id, x.QuoteId,
         x.CustomerName, x.CustomerPhone, x.Brand, x.Model, x.Issue, x.ScheduledAt, x.Status, x.Notes, x.CreatedAt,
         includePrice ? x.Quote?.MinPrice ?? x.Quote?.MaxPrice : null,
-        includePrice && x.Quote?.Reply.Contains("ficticio", StringComparison.OrdinalIgnoreCase) == true);
+        includePrice && x.Quote?.Reply.Contains("ficticio", StringComparison.OrdinalIgnoreCase) == true,
+        null, x.TechnicianId, x.Technician?.Name);
 }
 
 public sealed class RepositorioBloqueosHorarioEf(ContextoTecFast db) : RepositorioBaseEf<BloqueHorario>(db), IRepositorioBloqueosHorario

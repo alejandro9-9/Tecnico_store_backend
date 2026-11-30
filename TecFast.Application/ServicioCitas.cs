@@ -43,9 +43,27 @@ public sealed class ServicioCitas(
     public bool Reclamar(Guid appointmentId, string claimToken, Guid userId) =>
         appointments.Reclamar(appointmentId, claimToken, userId);
 
-    public IReadOnlyList<RespuestaCita> ObtenerParaTecnico() => appointments.ObtenerCitas(includePrice: false);
+    public IReadOnlyList<RespuestaCita> ObtenerParaTecnico(Guid technicianId) => appointments.ObtenerParaTecnico(technicianId);
 
-    public ResultadoOperacion<RespuestaCita> DecidirDisponibilidad(Guid id, string status)
+    public ResultadoOperacion<RespuestaCita> TomarSolicitud(Guid id, Guid technicianId)
+    {
+        var appointment = appointments.ObtenerCita(id, includePrice: false);
+        if (appointment is null) return ResultadoOperacion<RespuestaCita>.Fail(404, "No se encontró la cita.");
+        if (!appointments.TomarSolicitudPendiente(id, technicianId))
+            return ResultadoOperacion<RespuestaCita>.Fail(409, "La solicitud ya fue tomada por otro técnico o dejó de estar pendiente.");
+        return ResultadoOperacion<RespuestaCita>.Ok(appointments.ObtenerCita(id, includePrice: false)!);
+    }
+
+    public ResultadoOperacion<RespuestaCita> LiberarSolicitud(Guid id, Guid technicianId)
+    {
+        var appointment = appointments.ObtenerCita(id, includePrice: false);
+        if (appointment is null) return ResultadoOperacion<RespuestaCita>.Fail(404, "No se encontró la cita.");
+        if (!appointments.LiberarSolicitudPendiente(id, technicianId))
+            return ResultadoOperacion<RespuestaCita>.Fail(409, "Solo el técnico asignado puede liberar una solicitud pendiente.");
+        return ResultadoOperacion<RespuestaCita>.Ok(appointments.ObtenerCita(id, includePrice: false)!);
+    }
+
+    public ResultadoOperacion<RespuestaCita> DecidirDisponibilidad(Guid id, string status, Guid technicianId)
     {
         if (!Estados.TryParseCita(status, out var parsedStatus) || parsedStatus is not (EstadoCita.Confirmed or EstadoCita.Cancelled))
             return ResultadoOperacion<RespuestaCita>.Fail(422, "El técnico solo puede confirmar o rechazar la disponibilidad.");
@@ -53,14 +71,16 @@ public sealed class ServicioCitas(
         if (appointment is null) return ResultadoOperacion<RespuestaCita>.Fail(404, "No se encontró la cita.");
         if (appointment.Status != EstadoCita.Requested)
             return ResultadoOperacion<RespuestaCita>.Fail(409, "Solo se puede decidir la disponibilidad de solicitudes pendientes.");
+        if (appointment.TechnicianId != technicianId)
+            return ResultadoOperacion<RespuestaCita>.Fail(409, "Primero debes tomar esta solicitud para decidir su disponibilidad.");
         if (parsedStatus == EstadoCita.Confirmed)
         {
             var start = PoliticaCitas.ConvertirHoraLima(appointment.ScheduledAt);
             if (availability.Validar(start, start.AddHours(1), id) is { } error)
                 return ResultadoOperacion<RespuestaCita>.Fail(409, error);
         }
-        if (!appointments.ActualizarEstadoPendiente(id, parsedStatus))
-            return ResultadoOperacion<RespuestaCita>.Fail(409, "Solo se puede decidir la disponibilidad de solicitudes pendientes.");
+        if (!appointments.ActualizarEstadoPendiente(id, technicianId, parsedStatus))
+            return ResultadoOperacion<RespuestaCita>.Fail(409, "La solicitud ya cambió de estado o fue liberada.");
         return ResultadoOperacion<RespuestaCita>.Ok(appointments.ObtenerCita(id, includePrice: false)!);
     }
 }

@@ -38,10 +38,18 @@ public sealed class InicializadorBaseDatos(ContextoTecFast db)
             );
             ALTER TABLE appointments ADD COLUMN IF NOT EXISTS user_id uuid NULL;
             ALTER TABLE appointments ADD COLUMN IF NOT EXISTS claim_token_hash varchar(64) NULL;
+            ALTER TABLE appointments ADD COLUMN IF NOT EXISTS technician_id uuid NULL;
+            DO $$ BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE lower(conname) = 'fk_appointments_users_technician_id') THEN
+                    ALTER TABLE appointments ADD CONSTRAINT fk_appointments_users_technician_id
+                        FOREIGN KEY (technician_id) REFERENCES users(id) ON DELETE SET NULL;
+                END IF;
+            END $$;
             ALTER TABLE users ALTER COLUMN google_subject DROP NOT NULL;
             ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash varchar(256) NULL;
             CREATE UNIQUE INDEX IF NOT EXISTS ix_users_email_password ON users (lower(email)) WHERE password_hash IS NOT NULL;
             CREATE INDEX IF NOT EXISTS ix_appointments_user_id ON appointments(user_id);
+            CREATE INDEX IF NOT EXISTS ix_appointments_technician_id ON appointments(technician_id);
             """);
     }
 
