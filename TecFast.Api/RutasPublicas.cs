@@ -11,13 +11,16 @@ internal static class RutasPublicas
         app.MapGet("/api/symptoms", (IServicioCatalogo catalog) => Results.Ok(catalog.ObtenerSintomas()));
         app.MapGet("/api/models", (IServicioCatalogo catalog) => Results.Ok(catalog.ObtenerModelos()));
         app.MapPost("/api/chat", (SolicitudChat request, IServicioCotizaciones quotes) => Http.Convertir(quotes.CrearCotizacion(request)));
-        app.MapPost("/api/appointments", (NuevaCita request, IServicioCitas appointments,
-            IServicioIdentidad identity, HttpContext context) =>
+        app.MapPost("/api/appointments", async (NuevaCita request, IServicioCitas appointments,
+            IServicioIdentidad identity, INotificadorCitas notifier, HttpContext context) =>
         {
             var authorization = context.Request.Headers.Authorization.ToString();
             var user = string.IsNullOrEmpty(authorization) ? null : identity.ObtenerUsuario(RutasIdentidad.LeerBearer(context));
             if (!string.IsNullOrEmpty(authorization) && user is null) return Results.Unauthorized();
-            return Http.Convertir(appointments.Crear(request, user?.Id), appointment => $"/api/appointments/{appointment.Id}");
+            var result = appointments.Crear(request, user?.Id);
+            if (result.Succeeded && user is not null)
+                await notifier.EnviarAsync(result.Value!.Id, "Recibimos tu solicitud de cita");
+            return Http.Convertir(result, appointment => $"/api/appointments/{appointment.Id}");
         });
     }
 }

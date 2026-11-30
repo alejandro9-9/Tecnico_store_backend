@@ -94,7 +94,7 @@ public sealed class ServicioIdentidad(ContextoTecFast db, IConfiguration configu
             throw new DatosCuentaInvalidosException("Escribe un correo electrónico válido.");
         return email;
     }
-    private static string HashPassword(string password)
+    internal static string HashPassword(string password)
     {
         var salt = RandomNumberGenerator.GetBytes(16);
         var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, 210_000, HashAlgorithmName.SHA256, 32);
