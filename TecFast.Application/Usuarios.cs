@@ -8,7 +8,7 @@ public sealed record CambiarBloqueoUsuario(bool IsBlocked);
 
 public interface IServicioUsuarios
 {
-    PaginaUsuarios Buscar(string? search, int page, int pageSize);
+    PaginaUsuarios Buscar(string? search, string? role, int page, int pageSize);
     ResultadoOperacion<CuentaAdministrada> CambiarRol(Guid userId, string role, Guid? actorId);
     ResultadoOperacion<CuentaAdministrada> CambiarBloqueo(Guid userId, bool blocked, Guid? actorId);
 }
