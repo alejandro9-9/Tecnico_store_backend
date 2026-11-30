@@ -17,3 +17,15 @@ services:
         sync: false
       - key: BOOTSTRAP_ADMIN_EMAIL
         sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: RESET_CODE_SECRET
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_SENDER_NAME
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: REMINDER_JOB_TOKEN
+        sync: false

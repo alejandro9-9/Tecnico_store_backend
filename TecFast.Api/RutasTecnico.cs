@@ -16,16 +16,43 @@ internal static class RutasTecnico
         group.MapPost("/appointments/{appointmentId:guid}/release", (Guid appointmentId, HttpContext context,
             IServicioCitas appointments) =>
             Http.Convertir(appointments.LiberarSolicitud(appointmentId, FiltroTecnicoCuenta.ObtenerId(context))));
-        group.MapPatch("/appointments/{appointmentId:guid}", (Guid appointmentId, ActualizarDisponibilidadCita request,
-            HttpContext context, IServicioCitas appointments) =>
-            Http.Convertir(appointments.DecidirDisponibilidad(appointmentId, request.Status,
-                FiltroTecnicoCuenta.ObtenerId(context))));
-        group.MapPost("/appointments/{appointmentId:guid}/complete", (Guid appointmentId, CerrarServicioCita request,
-            HttpContext context, IServicioCitas appointments) =>
-            Http.Convertir(appointments.CerrarServicio(appointmentId, request, FiltroTecnicoCuenta.ObtenerId(context))));
-        group.MapPost("/appointments/{appointmentId:guid}/close-without-service", (Guid appointmentId,
-            CerrarSinServicioCita request, HttpContext context, IServicioCitas appointments) =>
-            Http.Convertir(appointments.CerrarSinServicio(appointmentId, request, FiltroTecnicoCuenta.ObtenerId(context))));
+        group.MapPatch("/appointments/{appointmentId:guid}", async (Guid appointmentId, ActualizarDisponibilidadCita request,
+            HttpContext context, IServicioCitas appointments, INotificadorCitas notifier,
+            IPlanificadorRecordatorios reminders) =>
+        {
+            var result = appointments.DecidirDisponibilidad(appointmentId, request.Status, FiltroTecnicoCuenta.ObtenerId(context));
+            if (result.Succeeded)
+            {
+                var confirmed = result.Value!.Status == TecFast.Domain.EstadoCita.Confirmed;
+                await notifier.EnviarAsync(appointmentId, confirmed ? EventoCita.Confirmada : EventoCita.Rechazada);
+                if (confirmed) await reminders.PlanificarCitaAsync(appointmentId);
+            }
+            return Http.Convertir(result);
+        });
+        group.MapPost("/appointments/{appointmentId:guid}/complete", async (Guid appointmentId, CerrarServicioCita request,
+            HttpContext context, IServicioCitas appointments, INotificadorCitas notifier,
+            IPlanificadorRecordatorios reminders) =>
+        {
+            var result = appointments.CerrarServicio(appointmentId, request, FiltroTecnicoCuenta.ObtenerId(context));
+            if (result.Succeeded)
+            {
+                await reminders.CancelarCitaAsync(appointmentId);
+                await notifier.EnviarAsync(appointmentId, EventoCita.Completada);
+            }
+            return Http.Convertir(result);
+        });
+        group.MapPost("/appointments/{appointmentId:guid}/close-without-service", async (Guid appointmentId,
+            CerrarSinServicioCita request, HttpContext context, IServicioCitas appointments, INotificadorCitas notifier,
+            IPlanificadorRecordatorios reminders) =>
+        {
+            var result = appointments.CerrarSinServicio(appointmentId, request, FiltroTecnicoCuenta.ObtenerId(context));
+            if (result.Succeeded)
+            {
+                await reminders.CancelarCitaAsync(appointmentId);
+                await notifier.EnviarAsync(appointmentId, EventoCita.SinReparacion);
+            }
+            return Http.Convertir(result);
+        });
     }
 }
 

@@ -26,11 +26,19 @@ builder.Services.AddRateLimiter(options =>
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0
         }));
+    options.AddPolicy("password-recovery", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 5,
+            Window = TimeSpan.FromMinutes(15),
+            QueueLimit = 0
+        }));
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });
 
 var databaseConnection = ConexionPostgresTecFast.Resolver(builder.Configuration);
 builder.Services.AgregarInfraestructuraTecFast(databaseConnection);
+builder.Services.AddHttpClient<ICorreoTransaccional, CorreoBrevo>(client => client.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddSingleton(_ => ProveedorReglasIngreso.CargarDesdeCsv(Path.Combine(AppContext.BaseDirectory, "symptom_rules.csv")));
 builder.Services.AddSingleton(_ => ProveedorDispositivos.CargarDesdeCsv(Path.Combine(AppContext.BaseDirectory, "device_rules.csv")));
 builder.Services.AddSingleton<ExtractorDispositivo>();

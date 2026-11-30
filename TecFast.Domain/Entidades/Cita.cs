@@ -8,11 +8,12 @@ public sealed class Cita : Entidad
 
     public Cita(Guid? quoteId, string customerName, string customerPhone, string brand, string model,
         string issue, DateTimeOffset scheduledAt, EstadoCita status, string notes, DateTimeOffset createdAt,
-        Guid? userId = null, string? claimTokenHash = null)
+        Guid? userId = null, string? claimTokenHash = null, string? customerEmail = null)
     {
         QuoteId = quoteId;
         CustomerName = customerName.Trim();
         CustomerPhone = customerPhone.Trim();
+        CustomerEmail = customerEmail?.Trim();
         Brand = brand.Trim();
         Model = model.Trim();
         Issue = issue.Trim();
@@ -30,6 +31,7 @@ public sealed class Cita : Entidad
     public string? ClaimTokenHash { get; private set; }
     public string CustomerName { get; private set; } = "";
     public string CustomerPhone { get; private set; } = "";
+    public string? CustomerEmail { get; private set; }
     public string Brand { get; private set; } = "";
     public string Model { get; private set; } = "";
     public string Issue { get; private set; } = "";
@@ -39,6 +41,8 @@ public sealed class Cita : Entidad
     public decimal? FinalPrice { get; private set; }
     public string? ServiceDetail { get; private set; }
     public DateTimeOffset? CompletedAt { get; private set; }
+    public string? ReminderMessageId { get; private set; }
+    public DateTimeOffset? ReminderSentAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public CotizacionReparacion? Quote { get; private set; }
     public Usuario? Technician { get; private set; }
