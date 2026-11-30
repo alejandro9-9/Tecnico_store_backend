@@ -24,6 +24,7 @@ public static class RegistroDependencias
         services.AddScoped<IRepositorioCitas, RepositorioCitasEf>();
         services.AddScoped<IRepositorioBloqueosHorario, RepositorioBloqueosHorarioEf>();
         services.AddScoped(provider => new InicializadorBaseDatos(provider.GetRequiredService<ContextoTecFast>()));
+        services.AddScoped<TecFast.Application.IServicioIdentidad, ServicioIdentidad>();
         return services;
     }
 }

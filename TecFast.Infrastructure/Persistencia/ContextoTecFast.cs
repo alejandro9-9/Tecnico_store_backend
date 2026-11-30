@@ -12,6 +12,8 @@ public sealed class ContextoTecFast(DbContextOptions<ContextoTecFast> options) :
     public DbSet<CotizacionReparacion> Cotizaciones => Set<CotizacionReparacion>();
     public DbSet<Cita> Citas => Set<Cita>();
     public DbSet<BloqueHorario> BloqueosHorario => Set<BloqueHorario>();
+    public DbSet<Usuario> Usuarios => Set<Usuario>();
+    public DbSet<SesionUsuario> SesionesUsuario => Set<SesionUsuario>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -68,6 +70,34 @@ public sealed class ContextoTecFast(DbContextOptions<ContextoTecFast> options) :
             entity.Property(x => x.Status).HasMaxLength(40).IsRequired()
                 .HasConversion(value => Estados.ToSnakeCase(value), value => Estados.Parse<EstadoCita>(value));
             entity.HasIndex(x => x.ScheduledAt);
+            entity.Property(x => x.UserId).HasColumnName("user_id");
+            entity.Property(x => x.ClaimTokenHash).HasColumnName("claim_token_hash").HasMaxLength(64);
+            entity.HasIndex(x => x.UserId);
+        });
+        modelBuilder.Entity<Usuario>(entity =>
+        {
+            entity.ToTable("users");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasColumnName("id");
+            entity.Property(x => x.GoogleSubject).HasColumnName("google_subject").HasMaxLength(255);
+            entity.HasIndex(x => x.GoogleSubject).IsUnique();
+            entity.Property(x => x.PasswordHash).HasColumnName("password_hash").HasMaxLength(256);
+            entity.Property(x => x.Email).HasColumnName("email").HasMaxLength(320).IsRequired();
+            entity.Property(x => x.Name).HasColumnName("name").HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Role).HasColumnName("role").HasMaxLength(20).IsRequired();
+            entity.Property(x => x.IsBlocked).HasColumnName("is_blocked");
+            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
+        });
+        modelBuilder.Entity<SesionUsuario>(entity =>
+        {
+            entity.ToTable("user_sessions");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasColumnName("id");
+            entity.Property(x => x.UserId).HasColumnName("user_id");
+            entity.Property(x => x.TokenHash).HasColumnName("token_hash").HasMaxLength(64).IsRequired();
+            entity.HasIndex(x => x.TokenHash).IsUnique();
+            entity.Property(x => x.ExpiresAt).HasColumnName("expires_at");
+            entity.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<BloqueHorario>(entity =>
         {

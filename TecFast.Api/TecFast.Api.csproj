@@ -8,4 +8,7 @@
     <ProjectReference Include="..\TecFast.Application\TecFast.Application.csproj" />
     <ProjectReference Include="..\TecFast.Infrastructure\TecFast.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Google.Apis.Auth" Version="1.78.0" />
+  </ItemGroup>
 </Project>

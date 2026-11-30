@@ -5,6 +5,7 @@ using TecFast.Infrastructure.Persistencia;
 using TecFast.Domain;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 var allowedOrigins = (builder.Configuration["FRONTEND_ORIGIN"] ?? "*")
@@ -16,6 +17,17 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     if (allowedOrigins.Contains("*")) policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
     else policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod();
 }));
+builder.Services.AddRateLimiter(options =>
+{
+    options.AddPolicy("account-access", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+});
 
 var databaseConnection = ConexionPostgresTecFast.Resolver(builder.Configuration);
 builder.Services.AgregarInfraestructuraTecFast(databaseConnection);
@@ -45,6 +57,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 var app = builder.Build();
 app.UseCors();
+app.UseRateLimiter();
 using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<InicializadorBaseDatos>().Inicializar();
 app.MapearRutasTecFast();

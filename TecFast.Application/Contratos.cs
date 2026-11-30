@@ -17,7 +17,7 @@ public sealed record NuevaCita(Guid? QuoteId, string CustomerName, string Custom
 public sealed record ActualizarDisponibilidadCita(string Status);
 public sealed record RespuestaCita(Guid Id, Guid? QuoteId, string CustomerName, string CustomerPhone,
     string Brand, string Model, string Issue, DateTimeOffset ScheduledAt, EstadoCita Status, string Notes,
-    DateTimeOffset CreatedAt, decimal? QuotePrice = null, bool QuoteIsSimulated = false);
+    DateTimeOffset CreatedAt, decimal? QuotePrice = null, bool QuoteIsSimulated = false, string? ClaimToken = null);
 public sealed record NuevoBloqueHorario(DateTimeOffset StartsAt, DateTimeOffset EndsAt,
     string Reason = "Horario no disponible");
 public sealed record RespuestaBloqueHorario(Guid Id, DateTimeOffset StartsAt, DateTimeOffset EndsAt,
@@ -40,7 +40,9 @@ public interface IServicioCatalogo
 public interface IServicioCotizaciones { ResultadoOperacion<RespuestaCotizacion> CrearCotizacion(SolicitudChat request); }
 public interface IServicioCitas
 {
-    ResultadoOperacion<RespuestaCita> Crear(NuevaCita request);
+    ResultadoOperacion<RespuestaCita> Crear(NuevaCita request, Guid? userId = null);
+    IReadOnlyList<RespuestaCita> ObtenerDelCliente(Guid userId);
+    bool Reclamar(Guid appointmentId, string claimToken, Guid userId);
     IReadOnlyList<RespuestaCita> ObtenerParaTecnico();
     ResultadoOperacion<RespuestaCita> DecidirDisponibilidad(Guid id, string status);
 }

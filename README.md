@@ -21,12 +21,17 @@ Ejecuta desde `TecFast.Api`:
 $env:STAFF_TOKEN="<clave-aleatoria-exclusiva-para-tecnico>"
 $env:ADMIN_TOKEN="<clave-aleatoria-exclusiva-para-admin>"
 $env:FRONTEND_ORIGIN="http://localhost:5173"
+$env:GOOGLE_CLIENT_ID="925921163479-s4j855g8ql34pbt3dnqd663r5gfuvnnf.apps.googleusercontent.com"
 dotnet run --urls http://localhost:8000
 ```
 
 La API usa EF Core con PostgreSQL mediante Npgsql. Configura `DATABASE_URL` con la cadena de conexión de Neon (se acepta el formato `postgresql://...` que entrega Neon o el formato de parámetros de Npgsql). En el primer arranque crea las tablas y carga el catálogo, modelos y precios iniciales desde los CSV; las cargas son idempotentes. Las entidades y sus relaciones usan claves `Guid`.
 
 `STAFF_TOKEN` y `ADMIN_TOKEN` deben tener valores secretos y distintos. Si falta uno, sus rutas protegidas rechazan el acceso; la API no usa claves predeterminadas.
+
+Google Auth usa `GOOGLE_CLIENT_ID` para verificar la firma y la audiencia del ID token recibido. La primera sesión crea un usuario con rol `client`; el backend emite una sesión propia de siete días y solo almacena su hash. La cotización y reserva como invitado siguen disponibles. Una cita solicitada con sesión iniciada queda asociada a la cuenta y aparece en `GET /api/me/appointments`; las reservas anteriores de invitado no se asocian por número o correo. El inicializador agrega las tablas de usuarios y sesiones y la columna `user_id` a bases Neon existentes sin eliminar citas o precios.
+
+También se puede crear una cuenta de cliente mediante `POST /api/auth/register` (nombre, correo y contraseña de 12 caracteres como mínimo) e iniciar sesión con `POST /api/auth/email`. Las contraseñas se almacenan como hash PBKDF2 con sal y los intentos de acceso están limitados por IP. La reserva de invitado devuelve un `claim_token` de un solo uso; después de acceder, `POST /api/me/appointments/claim` permite vincular esa cita con la cuenta. El token de reclamo se guarda solo como hash y no aparece al listar citas. Las cuentas con Google y con correo no se fusionan automáticamente. El correo convencional aún no tiene verificación ni recuperación de contraseña: no uses la dirección de correo como prueba de propiedad de citas anteriores.
 
 Render publica esta API como servicio Docker. La base de datos vive en Neon, separada del contenedor, por lo que los datos no dependen del sistema de archivos efímero de Render. En Render configura `DATABASE_URL`, `STAFF_TOKEN`, `ADMIN_TOKEN` y `FRONTEND_ORIGIN`.
 
@@ -35,5 +40,5 @@ Render publica esta API como servicio Docker. La base de datos vive en Neon, sep
 1. Crea un proyecto PostgreSQL en Neon y copia la cadena pooled desde **Connect**.
 2. En el servicio `tecfast-api` de Render agrega esa cadena como `DATABASE_URL`.
 3. Configura `FRONTEND_ORIGIN` con la URL final de Vercel.
-4. Configura `STAFF_TOKEN` y `ADMIN_TOKEN` con valores seguros.
+4. Configura `STAFF_TOKEN`, `ADMIN_TOKEN` y `GOOGLE_CLIENT_ID`.
 5. Despliega el backend; `EnsureCreated()` crea las tablas y el inicializador carga los CSV.
