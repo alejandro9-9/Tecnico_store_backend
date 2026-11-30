@@ -1,4 +1,4 @@
-
+﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
@@ -10,6 +10,8 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TecFast.Infrastructure", "TecFast.Infrastructure\TecFast.Infrastructure.csproj", "{EEEAA8D3-AC14-4110-A3A3-0738E960B903}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TecFast.Api", "TecFast.Api\TecFast.Api.csproj", "{E8BBBAE5-D83B-41D0-BD5C-97653C1C1372}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TecFast.Tests", "TecFast.Tests\TecFast.Tests.csproj", "{5E921295-3476-4CE8-B95E-7FD256AFF269}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -69,6 +71,18 @@ Global
 		{E8BBBAE5-D83B-41D0-BD5C-97653C1C1372}.Release|x64.Build.0 = Release|Any CPU
 		{E8BBBAE5-D83B-41D0-BD5C-97653C1C1372}.Release|x86.ActiveCfg = Release|Any CPU
 		{E8BBBAE5-D83B-41D0-BD5C-97653C1C1372}.Release|x86.Build.0 = Release|Any CPU
+		{5E921295-3476-4CE8-B95E-7FD256AFF269}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5E921295-3476-4CE8-B95E-7FD256AFF269}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5E921295-3476-4CE8-B95E-7FD256AFF269}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5E921295-3476-4CE8-B95E-7FD256AFF269}.Debug|x64.Build.0 = Debug|Any CPU
+		{5E921295-3476-4CE8-B95E-7FD256AFF269}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{5E921295-3476-4CE8-B95E-7FD256AFF269}.Debug|x86.Build.0 = Debug|Any CPU
+		{5E921295-3476-4CE8-B95E-7FD256AFF269}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5E921295-3476-4CE8-B95E-7FD256AFF269}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5E921295-3476-4CE8-B95E-7FD256AFF269}.Release|x64.ActiveCfg = Release|Any CPU
+		{5E921295-3476-4CE8-B95E-7FD256AFF269}.Release|x64.Build.0 = Release|Any CPU
+		{5E921295-3476-4CE8-B95E-7FD256AFF269}.Release|x86.ActiveCfg = Release|Any CPU
+		{5E921295-3476-4CE8-B95E-7FD256AFF269}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

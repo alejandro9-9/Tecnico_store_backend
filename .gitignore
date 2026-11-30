@@ -5,7 +5,10 @@ venv/
 __pycache__/
 *.py[cod]
 .vs/
+publish/
 .env
+.env.*
+!.env.example
 *.db
 *.sqlite
 *.sqlite3

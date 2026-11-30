@@ -10,11 +10,11 @@ services:
       - key: ADMIN_TOKEN
         sync: false
       - key: FRONTEND_ORIGIN
-        sync: false
+        value: https://fastectecfrontend.vercel.app
       - key: DATABASE_URL
         sync: false
       - key: GOOGLE_CLIENT_ID
-        sync: false
+        value: 925921163479-s4j855g8ql34pbt3dnqd663r5gfuvnnf.apps.googleusercontent.com
       - key: BOOTSTRAP_ADMIN_EMAIL
         sync: false
       - key: BREVO_API_KEY
@@ -22,10 +22,8 @@ services:
       - key: RESET_CODE_SECRET
         sync: false
       - key: BREVO_SENDER_EMAIL
-        sync: false
+        value: c4llofduty1999@gmail.com
       - key: BREVO_SENDER_NAME
-        sync: false
-      - key: FRONTEND_URL
-        sync: false
+        value: TecFast
       - key: REMINDER_JOB_TOKEN
         sync: false
