@@ -20,6 +20,12 @@ internal static class RutasTecnico
             HttpContext context, IServicioCitas appointments) =>
             Http.Convertir(appointments.DecidirDisponibilidad(appointmentId, request.Status,
                 FiltroTecnicoCuenta.ObtenerId(context))));
+        group.MapPost("/appointments/{appointmentId:guid}/complete", (Guid appointmentId, CerrarServicioCita request,
+            HttpContext context, IServicioCitas appointments) =>
+            Http.Convertir(appointments.CerrarServicio(appointmentId, request, FiltroTecnicoCuenta.ObtenerId(context))));
+        group.MapPost("/appointments/{appointmentId:guid}/close-without-service", (Guid appointmentId,
+            CerrarSinServicioCita request, HttpContext context, IServicioCitas appointments) =>
+            Http.Convertir(appointments.CerrarSinServicio(appointmentId, request, FiltroTecnicoCuenta.ObtenerId(context))));
     }
 }
 

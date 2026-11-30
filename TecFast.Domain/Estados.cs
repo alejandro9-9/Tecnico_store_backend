@@ -15,6 +15,7 @@ public enum EstadoCita
     Requested,
     Confirmed,
     Cancelled,
+    NoService,
     Scheduled,
     Arrived,
     Diagnosing,

@@ -9,6 +9,19 @@ public sealed class ServicioAdministracion(
     IServicioDisponibilidad availability) : IServicioAdministracion
 {
     public IReadOnlyList<RespuestaCita> ObtenerCitas() => appointments.ObtenerCitas(includePrice: true);
+    public ResumenIngresos ObtenerIngresos()
+    {
+        var services = appointments.ObtenerServiciosCerrados();
+        var technicians = services.Where(x => x.TechnicianId.HasValue)
+            .GroupBy(x => new { x.TechnicianId, x.TechnicianName })
+            .Select(group => new IngresosTecnico(group.Key.TechnicianId!.Value,
+                group.Key.TechnicianName ?? "Técnico", group.Count(),
+                group.Sum(x => x.FinalPrice!.Value), group.Sum(x => x.TechnicianShare!.Value)))
+            .OrderByDescending(x => x.TechnicianShare).ToList();
+        var total = services.Sum(x => x.FinalPrice!.Value);
+        var payouts = services.Sum(x => x.TechnicianShare!.Value);
+        return new ResumenIngresos(total, payouts, total - payouts, services.Count, technicians, services);
+    }
     public IReadOnlyList<RespuestaPrecioReparacionModeloAdmin> ObtenerPreciosModelo() => catalog.ObtenerPreciosModelo();
     public IReadOnlyList<RespuestaBloqueHorario> ObtenerBloqueos() => blocks.ObtenerBloqueos();
 

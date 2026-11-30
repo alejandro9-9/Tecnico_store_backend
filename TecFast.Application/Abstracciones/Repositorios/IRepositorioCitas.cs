@@ -13,6 +13,9 @@ public interface IRepositorioCitas
     bool TomarSolicitudPendiente(Guid id, Guid technicianId);
     bool LiberarSolicitudPendiente(Guid id, Guid technicianId);
     bool ActualizarEstadoPendiente(Guid id, Guid technicianId, EstadoCita status);
+    bool CerrarServicioConfirmado(Guid id, Guid technicianId, decimal finalPrice, string serviceDetail);
+    bool CerrarSinServicioConfirmado(Guid id, Guid technicianId, string reason);
+    IReadOnlyList<RespuestaCita> ObtenerServiciosCerrados();
     bool ExisteConflictoActivo(DateTimeOffset startsAt, DateTimeOffset endsAt, Guid? excludeId = null);
 }
 

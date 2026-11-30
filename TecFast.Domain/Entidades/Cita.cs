@@ -36,6 +36,9 @@ public sealed class Cita : Entidad
     public DateTimeOffset ScheduledAt { get; private set; }
     public EstadoCita Status { get; private set; } = EstadoCita.Requested;
     public string Notes { get; private set; } = "";
+    public decimal? FinalPrice { get; private set; }
+    public string? ServiceDetail { get; private set; }
+    public DateTimeOffset? CompletedAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public CotizacionReparacion? Quote { get; private set; }
     public Usuario? Technician { get; private set; }
