@@ -5,20 +5,58 @@ using TecFast.Infrastructure.Persistencia;
 using TecFast.Domain;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
-var allowedOrigins = (builder.Configuration["FRONTEND_ORIGIN"] ?? "*")
-    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-    .Select(origin => origin.TrimEnd('/')).ToArray();
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 256 * 1024);
+var isRender = string.Equals(builder.Configuration["RENDER"], "true", StringComparison.OrdinalIgnoreCase);
+string RateLimitKey(HttpContext context) => ConfiguracionRelease.ClaveLimite(context, isRender);
+var allowedOrigins = ConfiguracionRelease.OrigenesPermitidos(
+    builder.Configuration["FRONTEND_ORIGIN"], builder.Environment.IsDevelopment());
 
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 {
-    if (allowedOrigins.Contains("*")) policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
-    else policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod();
+    policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod();
 }));
+builder.Services.AddRateLimiter(options =>
+{
+    options.AddPolicy("account-access", context => RateLimitPartition.GetFixedWindowLimiter(
+        RateLimitKey(context), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
+    options.AddPolicy("password-recovery", context => RateLimitPartition.GetFixedWindowLimiter(
+        RateLimitKey(context), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 5,
+            Window = TimeSpan.FromMinutes(15),
+            QueueLimit = 0
+        }));
+    options.AddPolicy("public-booking", context => RateLimitPartition.GetFixedWindowLimiter(
+        RateLimitKey(context), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 5,
+            Window = TimeSpan.FromHours(1),
+            QueueLimit = 0
+        }));
+    options.AddPolicy("public-chat", context => RateLimitPartition.GetFixedWindowLimiter(
+        RateLimitKey(context), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 30,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+});
 
 var databaseConnection = ConexionPostgresTecFast.Resolver(builder.Configuration);
+if (!builder.Environment.IsDevelopment())
+    ConfiguracionRelease.ValidarProduccion(databaseConnection,
+        builder.Configuration["ADMIN_TOKEN"], builder.Configuration["REMINDER_JOB_TOKEN"]);
 builder.Services.AgregarInfraestructuraTecFast(databaseConnection);
+builder.Services.AddHttpClient<ICorreoTransaccional, CorreoBrevo>(client => client.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddSingleton(_ => ProveedorReglasIngreso.CargarDesdeCsv(Path.Combine(AppContext.BaseDirectory, "symptom_rules.csv")));
 builder.Services.AddSingleton(_ => ProveedorDispositivos.CargarDesdeCsv(Path.Combine(AppContext.BaseDirectory, "device_rules.csv")));
 builder.Services.AddSingleton<ExtractorDispositivo>();
@@ -44,7 +82,15 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 });
 
 var app = builder.Build();
+app.Use(async (context, next) =>
+{
+    context.Response.Headers.XContentTypeOptions = "nosniff";
+    if (context.Request.Path.StartsWithSegments("/api"))
+        context.Response.Headers.CacheControl = "no-store";
+    await next(context);
+});
 app.UseCors();
+app.UseRateLimiter();
 using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<InicializadorBaseDatos>().Inicializar();
 app.MapearRutasTecFast();

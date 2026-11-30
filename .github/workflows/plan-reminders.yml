@@ -1,0 +1,22 @@
+name: Plan appointment reminders
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    env:
+      REMINDER_API_URL: ${{ vars.REMINDER_API_URL }}
+      REMINDER_JOB_TOKEN: ${{ secrets.REMINDER_JOB_TOKEN }}
+    steps:
+      - name: Schedule pending reminders
+        shell: bash
+        run: |
+          test -n "$REMINDER_API_URL"
+          test -n "$REMINDER_JOB_TOKEN"
+          curl --silent --show-error --fail --retry 2 --retry-delay 20 --max-time 120 \
+            --request POST "${REMINDER_API_URL%/}/api/internal/reminders/plan" \
+            --header "X-Reminder-Token: $REMINDER_JOB_TOKEN"

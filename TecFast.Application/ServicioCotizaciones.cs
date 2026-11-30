@@ -11,6 +11,9 @@ public sealed class ServicioCotizaciones(
 {
     public ResultadoOperacion<RespuestaCotizacion> CrearCotizacion(SolicitudChat request)
     {
+        if (request.Messages is null || request.Messages.Count is < 1 or > 30 ||
+            request.Messages.Any(message => message is null || message.Content is null))
+            return ResultadoOperacion<RespuestaCotizacion>.Fail(422, "Envía entre 1 y 30 mensajes válidos.");
         var messages = request.Messages?.Where(message => string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(message.Content))
             .Select(message => message.Content.Trim()).Take(30).ToList() ?? [];
         if (messages.Count == 0) return ResultadoOperacion<RespuestaCotizacion>.Fail(422, "Envía al menos un mensaje del cliente.");

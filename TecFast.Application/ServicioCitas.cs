@@ -1,4 +1,5 @@
 using TecFast.Domain;
+using System.Net.Mail;
 
 namespace TecFast.Application;
 
@@ -8,12 +9,16 @@ public sealed class ServicioCitas(
     IRepositorioCatalogoReparaciones catalog,
     IServicioDisponibilidad availability) : IServicioCitas
 {
-    public ResultadoOperacion<RespuestaCita> Crear(NuevaCita request)
+    public ResultadoOperacion<RespuestaCita> Crear(NuevaCita request, Guid? userId = null)
     {
         if (string.IsNullOrWhiteSpace(request.CustomerName) || request.CustomerName.Trim().Length < 2 || request.CustomerName.Length > 120)
             return ResultadoOperacion<RespuestaCita>.Fail(422, "Indica el nombre del cliente.");
         if (string.IsNullOrWhiteSpace(request.CustomerPhone) || request.CustomerPhone.Length < 7 || request.CustomerPhone.Length > 30)
             return ResultadoOperacion<RespuestaCita>.Fail(422, "Indica un número de celular válido.");
+        if (userId is null && !string.IsNullOrWhiteSpace(request.CustomerEmail) &&
+            (request.CustomerEmail.Length > 320 || !MailAddress.TryCreate(request.CustomerEmail.Trim(), out var email) ||
+             email.Address != request.CustomerEmail.Trim()))
+            return ResultadoOperacion<RespuestaCita>.Fail(422, "Indica un correo electrónico válido para recibir avisos de tu cita.");
         if (string.IsNullOrWhiteSpace(request.Brand) || string.IsNullOrWhiteSpace(request.Model) || string.IsNullOrWhiteSpace(request.Issue))
             return ResultadoOperacion<RespuestaCita>.Fail(422, "Completa el teléfono y la reparación antes de solicitar la cita.");
 
@@ -35,12 +40,35 @@ public sealed class ServicioCitas(
 
         if (availability.Validar(scheduled, scheduled.AddHours(1)) is { } error)
             return ResultadoOperacion<RespuestaCita>.Fail(409, error);
-        return ResultadoOperacion<RespuestaCita>.Created(appointments.Crear(request, brand, model, issue, scheduled.ToUniversalTime()));
+        return ResultadoOperacion<RespuestaCita>.Created(appointments.Crear(request, brand, model, issue, scheduled.ToUniversalTime(), userId));
     }
 
-    public IReadOnlyList<RespuestaCita> ObtenerParaTecnico() => appointments.ObtenerCitas(includePrice: false);
+    public IReadOnlyList<RespuestaCita> ObtenerDelCliente(Guid userId) => appointments.ObtenerDelCliente(userId);
 
-    public ResultadoOperacion<RespuestaCita> DecidirDisponibilidad(Guid id, string status)
+    public bool Reclamar(Guid appointmentId, string claimToken, Guid userId) =>
+        appointments.Reclamar(appointmentId, claimToken, userId);
+
+    public IReadOnlyList<RespuestaCita> ObtenerParaTecnico(Guid technicianId) => appointments.ObtenerParaTecnico(technicianId);
+
+    public ResultadoOperacion<RespuestaCita> TomarSolicitud(Guid id, Guid technicianId)
+    {
+        var appointment = appointments.ObtenerCita(id, includePrice: false);
+        if (appointment is null) return ResultadoOperacion<RespuestaCita>.Fail(404, "No se encontró la cita.");
+        if (!appointments.TomarSolicitudPendiente(id, technicianId))
+            return ResultadoOperacion<RespuestaCita>.Fail(409, "La solicitud ya fue tomada o tienes otra cita en ese horario.");
+        return ResultadoOperacion<RespuestaCita>.Ok(appointments.ObtenerCita(id, includePrice: false)!);
+    }
+
+    public ResultadoOperacion<RespuestaCita> LiberarSolicitud(Guid id, Guid technicianId)
+    {
+        var appointment = appointments.ObtenerCita(id, includePrice: false);
+        if (appointment is null) return ResultadoOperacion<RespuestaCita>.Fail(404, "No se encontró la cita.");
+        if (!appointments.LiberarSolicitudPendiente(id, technicianId))
+            return ResultadoOperacion<RespuestaCita>.Fail(409, "Solo el técnico asignado puede liberar una solicitud pendiente.");
+        return ResultadoOperacion<RespuestaCita>.Ok(appointments.ObtenerCita(id, includePrice: false)!);
+    }
+
+    public ResultadoOperacion<RespuestaCita> DecidirDisponibilidad(Guid id, string status, Guid technicianId)
     {
         if (!Estados.TryParseCita(status, out var parsedStatus) || parsedStatus is not (EstadoCita.Confirmed or EstadoCita.Cancelled))
             return ResultadoOperacion<RespuestaCita>.Fail(422, "El técnico solo puede confirmar o rechazar la disponibilidad.");
@@ -48,14 +76,47 @@ public sealed class ServicioCitas(
         if (appointment is null) return ResultadoOperacion<RespuestaCita>.Fail(404, "No se encontró la cita.");
         if (appointment.Status != EstadoCita.Requested)
             return ResultadoOperacion<RespuestaCita>.Fail(409, "Solo se puede decidir la disponibilidad de solicitudes pendientes.");
+        if (appointment.TechnicianId != technicianId)
+            return ResultadoOperacion<RespuestaCita>.Fail(409, "Primero debes tomar esta solicitud para decidir su disponibilidad.");
         if (parsedStatus == EstadoCita.Confirmed)
         {
             var start = PoliticaCitas.ConvertirHoraLima(appointment.ScheduledAt);
             if (availability.Validar(start, start.AddHours(1), id) is { } error)
                 return ResultadoOperacion<RespuestaCita>.Fail(409, error);
         }
-        if (!appointments.ActualizarEstadoPendiente(id, parsedStatus))
-            return ResultadoOperacion<RespuestaCita>.Fail(409, "Solo se puede decidir la disponibilidad de solicitudes pendientes.");
+        if (!appointments.ActualizarEstadoPendiente(id, technicianId, parsedStatus))
+            return ResultadoOperacion<RespuestaCita>.Fail(409, "La solicitud ya cambió de estado o fue liberada.");
+        return ResultadoOperacion<RespuestaCita>.Ok(appointments.ObtenerCita(id, includePrice: false)!);
+    }
+
+    public ResultadoOperacion<RespuestaCita> CerrarServicio(Guid id, CerrarServicioCita request, Guid technicianId)
+    {
+        if (request.FinalPrice <= 0 || request.FinalPrice > 99999999.99m ||
+            decimal.Round(request.FinalPrice, 2) != request.FinalPrice)
+            return ResultadoOperacion<RespuestaCita>.Fail(422, "Indica un precio final válido en soles, con hasta dos decimales.");
+        var detail = request.ServiceDetail?.Trim();
+        if (string.IsNullOrWhiteSpace(detail) || detail.Length < 5 || detail.Length > 1000)
+            return ResultadoOperacion<RespuestaCita>.Fail(422, "Describe el servicio realizado (entre 5 y 1000 caracteres).");
+        var appointment = appointments.ObtenerCita(id, includePrice: false);
+        if (appointment is null) return ResultadoOperacion<RespuestaCita>.Fail(404, "No se encontró la cita.");
+        if (appointment.TechnicianId != technicianId || appointment.Status != EstadoCita.Confirmed)
+            return ResultadoOperacion<RespuestaCita>.Fail(409, "Solo el técnico asignado puede cerrar una cita confirmada.");
+        if (!appointments.CerrarServicioConfirmado(id, technicianId, request.FinalPrice, detail))
+            return ResultadoOperacion<RespuestaCita>.Fail(409, "El servicio ya fue cerrado o cambió de estado.");
+        return ResultadoOperacion<RespuestaCita>.Ok(appointments.ObtenerCita(id, includePrice: false)!);
+    }
+
+    public ResultadoOperacion<RespuestaCita> CerrarSinServicio(Guid id, CerrarSinServicioCita request, Guid technicianId)
+    {
+        var reason = request.Reason?.Trim();
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length < 5 || reason.Length > 1000)
+            return ResultadoOperacion<RespuestaCita>.Fail(422, "Indica por qué no se realizó la reparación (entre 5 y 1000 caracteres).");
+        var appointment = appointments.ObtenerCita(id, includePrice: false);
+        if (appointment is null) return ResultadoOperacion<RespuestaCita>.Fail(404, "No se encontró la cita.");
+        if (appointment.TechnicianId != technicianId || appointment.Status != EstadoCita.Confirmed)
+            return ResultadoOperacion<RespuestaCita>.Fail(409, "Solo el técnico asignado puede cerrar una cita confirmada sin servicio.");
+        if (!appointments.CerrarSinServicioConfirmado(id, technicianId, reason))
+            return ResultadoOperacion<RespuestaCita>.Fail(409, "La cita ya fue cerrada o cambió de estado.");
         return ResultadoOperacion<RespuestaCita>.Ok(appointments.ObtenerCita(id, includePrice: false)!);
     }
 }

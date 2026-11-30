@@ -13,11 +13,20 @@ public sealed record ActualizarPrecioReparacionModelo(string Brand, string Model
 public sealed record RespuestaPrecioReparacionModeloAdmin(string Brand, string Model, string RepairCode, string RepairName,
     decimal Price, string Currency, string VerifiedOn);
 public sealed record NuevaCita(Guid? QuoteId, string CustomerName, string CustomerPhone,
-    string Brand, string Model, string Issue, DateTimeOffset ScheduledAt, string Notes = "");
+    string Brand, string Model, string Issue, DateTimeOffset ScheduledAt, string Notes = "",
+    string? CustomerEmail = null);
 public sealed record ActualizarDisponibilidadCita(string Status);
+public sealed record CerrarServicioCita(decimal FinalPrice, string ServiceDetail);
+public sealed record CerrarSinServicioCita(string Reason);
 public sealed record RespuestaCita(Guid Id, Guid? QuoteId, string CustomerName, string CustomerPhone,
     string Brand, string Model, string Issue, DateTimeOffset ScheduledAt, EstadoCita Status, string Notes,
-    DateTimeOffset CreatedAt, decimal? QuotePrice = null, bool QuoteIsSimulated = false);
+    DateTimeOffset CreatedAt, decimal? QuotePrice = null, bool QuoteIsSimulated = false, string? ClaimToken = null,
+    Guid? TechnicianId = null, string? TechnicianName = null, decimal? FinalPrice = null,
+    string? ServiceDetail = null, DateTimeOffset? CompletedAt = null, decimal? TechnicianShare = null);
+public sealed record IngresosTecnico(Guid TechnicianId, string TechnicianName, int CompletedServices,
+    decimal TotalIncome, decimal TechnicianShare);
+public sealed record ResumenIngresos(decimal TotalIncome, decimal TechnicianPayouts, decimal WorkshopIncome,
+    int CompletedServices, IReadOnlyList<IngresosTecnico> Technicians, IReadOnlyList<RespuestaCita> Services);
 public sealed record NuevoBloqueHorario(DateTimeOffset StartsAt, DateTimeOffset EndsAt,
     string Reason = "Horario no disponible");
 public sealed record RespuestaBloqueHorario(Guid Id, DateTimeOffset StartsAt, DateTimeOffset EndsAt,
@@ -40,13 +49,20 @@ public interface IServicioCatalogo
 public interface IServicioCotizaciones { ResultadoOperacion<RespuestaCotizacion> CrearCotizacion(SolicitudChat request); }
 public interface IServicioCitas
 {
-    ResultadoOperacion<RespuestaCita> Crear(NuevaCita request);
-    IReadOnlyList<RespuestaCita> ObtenerParaTecnico();
-    ResultadoOperacion<RespuestaCita> DecidirDisponibilidad(Guid id, string status);
+    ResultadoOperacion<RespuestaCita> Crear(NuevaCita request, Guid? userId = null);
+    IReadOnlyList<RespuestaCita> ObtenerDelCliente(Guid userId);
+    bool Reclamar(Guid appointmentId, string claimToken, Guid userId);
+    IReadOnlyList<RespuestaCita> ObtenerParaTecnico(Guid technicianId);
+    ResultadoOperacion<RespuestaCita> TomarSolicitud(Guid id, Guid technicianId);
+    ResultadoOperacion<RespuestaCita> LiberarSolicitud(Guid id, Guid technicianId);
+    ResultadoOperacion<RespuestaCita> DecidirDisponibilidad(Guid id, string status, Guid technicianId);
+    ResultadoOperacion<RespuestaCita> CerrarServicio(Guid id, CerrarServicioCita request, Guid technicianId);
+    ResultadoOperacion<RespuestaCita> CerrarSinServicio(Guid id, CerrarSinServicioCita request, Guid technicianId);
 }
 public interface IServicioAdministracion
 {
     IReadOnlyList<RespuestaCita> ObtenerCitas();
+    ResumenIngresos ObtenerIngresos();
     IReadOnlyList<RespuestaPrecioReparacionModeloAdmin> ObtenerPreciosModelo();
     ResultadoOperacion<RespuestaPrecioReparacionModeloAdmin> GuardarPrecioModelo(ActualizarPrecioReparacionModelo request);
     IReadOnlyList<RespuestaBloqueHorario> ObtenerBloqueos();

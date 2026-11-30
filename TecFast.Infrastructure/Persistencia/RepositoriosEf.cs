@@ -3,6 +3,8 @@ using TecFast.Application;
 using TecFast.Application.Abstracciones.Repositorios;
 using TecFast.Domain;
 using TecFast.Domain.Entidades;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 
 namespace TecFast.Infrastructure.Persistencia;
@@ -83,27 +85,113 @@ public sealed class RepositorioCotizacionesEf(ContextoTecFast db) : RepositorioB
 
 public sealed class RepositorioCitasEf(ContextoTecFast db) : RepositorioBaseEf<Cita>(db), IRepositorioCitas
 {
+    public IReadOnlyList<RespuestaCita> ObtenerDelCliente(Guid userId) =>
+        Db.Citas.AsNoTracking().Where(x => x.UserId == userId).Include(x => x.Quote).Include(x => x.Technician)
+            .OrderByDescending(x => x.ScheduledAt).ToList()
+            .Select(x => ConvertirRespuesta(x, false)).ToList();
+
     public IReadOnlyList<RespuestaCita> ObtenerCitas(bool includePrice) =>
-        Db.Citas.AsNoTracking().Include(x => x.Quote).ToList()
+        Db.Citas.AsNoTracking().Include(x => x.Quote).Include(x => x.Technician).ToList()
             .OrderBy(x => x.ScheduledAt).Select(x => ConvertirRespuesta(x, includePrice)).ToList();
 
+    public IReadOnlyList<RespuestaCita> ObtenerParaTecnico(Guid technicianId) =>
+        FiltrarDisponiblesParaTecnico(technicianId);
+
+    private IReadOnlyList<RespuestaCita> FiltrarDisponiblesParaTecnico(Guid technicianId)
+    {
+        var appointments = Db.Citas.AsNoTracking()
+            .Where(x => (x.Status == EstadoCita.Requested && x.TechnicianId == null) || x.TechnicianId == technicianId)
+            .Include(x => x.Technician).OrderBy(x => x.ScheduledAt).ToList();
+        var occupied = appointments.Where(x => x.TechnicianId == technicianId &&
+            (x.Status == EstadoCita.Requested || PoliticaCitas.EstaActiva(x.Status))).ToList();
+        return appointments.Where(x => x.TechnicianId == technicianId || !occupied.Any(assigned =>
+            PoliticaCitas.SeSuperponen(x.ScheduledAt, x.ScheduledAt.AddHours(1),
+                assigned.ScheduledAt, assigned.ScheduledAt.AddHours(1))))
+            .Select(x => ConvertirRespuesta(x, false)).ToList();
+    }
+
     public RespuestaCita? ObtenerCita(Guid id, bool includePrice) => Db.Citas.AsNoTracking()
-        .Include(x => x.Quote).FirstOrDefault(x => x.Id == id) is { } appointment ? ConvertirRespuesta(appointment, includePrice) : null;
+        .Include(x => x.Quote).Include(x => x.Technician).FirstOrDefault(x => x.Id == id) is { } appointment ? ConvertirRespuesta(appointment, includePrice) : null;
 
-    public RespuestaCita Crear(NuevaCita request, string brand, string model, string issue, DateTimeOffset scheduledAt)
+    public RespuestaCita Crear(NuevaCita request, string brand, string model, string issue, DateTimeOffset scheduledAt, Guid? userId)
     {
+        var claimToken = userId is null ? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            .TrimEnd('=').Replace('+', '-').Replace('/', '_') : null;
+        var claimHash = claimToken is null ? null : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(claimToken)));
         var entity = new Cita(request.QuoteId, request.CustomerName, request.CustomerPhone, brand, model,
-            issue, scheduledAt, EstadoCita.Requested, request.Notes ?? "", DateTimeOffset.UtcNow);
+            issue, scheduledAt, EstadoCita.Requested, request.Notes ?? "", DateTimeOffset.UtcNow, userId, claimHash,
+            userId is null ? request.CustomerEmail?.Trim() : null);
         Db.Citas.Add(entity); Db.SaveChanges();
-        return ConvertirRespuesta(entity, false);
+        return ConvertirRespuesta(entity, false) with { ClaimToken = claimToken };
     }
 
-    public bool ActualizarEstadoPendiente(Guid id, EstadoCita status)
+    public bool Reclamar(Guid appointmentId, string claimToken, Guid userId)
     {
-        var appointment = Db.Citas.FirstOrDefault(x => x.Id == id);
-        if (appointment is null || !appointment.DecidirDisponibilidad(status)) return false;
-        Db.SaveChanges(); return true;
+        if (claimToken.Length != 43) return false;
+        var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(claimToken)));
+        var appointment = Db.Citas.FirstOrDefault(x => x.Id == appointmentId && x.UserId == null && x.ClaimTokenHash == tokenHash);
+        if (appointment is null || !appointment.Reclamar(userId, tokenHash)) return false;
+        Db.SaveChanges();
+        return true;
     }
+
+    public bool TomarSolicitudPendiente(Guid id, Guid technicianId) =>
+        Db.Database.CreateExecutionStrategy().Execute(() => TomarSolicitudPendienteEnTransaccion(id, technicianId));
+
+    private bool TomarSolicitudPendienteEnTransaccion(Guid id, Guid technicianId)
+    {
+        using var transaction = Db.Database.BeginTransaction();
+        // Serializa las tomas del mismo técnico, incluso si llegan desde varias instancias de la API.
+        var lockKey = BitConverter.ToInt64(technicianId.ToByteArray());
+        Db.Database.ExecuteSqlInterpolated($"SELECT pg_advisory_xact_lock({lockKey})");
+        var scheduledAt = Db.Citas.AsNoTracking()
+            .Where(x => x.Id == id && x.Status == EstadoCita.Requested && x.TechnicianId == null)
+            .Select(x => (DateTimeOffset?)x.ScheduledAt).FirstOrDefault();
+        if (scheduledAt is null) return false;
+
+        var from = scheduledAt.Value.AddHours(-1);
+        var until = scheduledAt.Value.AddHours(1);
+        var occupiedStatuses = new[] { EstadoCita.Requested, EstadoCita.Scheduled, EstadoCita.Confirmed,
+            EstadoCita.Arrived, EstadoCita.Diagnosing, EstadoCita.AwaitingApproval, EstadoCita.WaitingParts,
+            EstadoCita.InRepair, EstadoCita.ReadyForPickup };
+        if (Db.Citas.AsNoTracking().Any(x => x.TechnicianId == technicianId &&
+            occupiedStatuses.Contains(x.Status) && x.ScheduledAt > from && x.ScheduledAt < until)) return false;
+
+        var updated = Db.Citas.Where(x => x.Id == id && x.Status == EstadoCita.Requested && x.TechnicianId == null)
+            .ExecuteUpdate(setters => setters.SetProperty(x => x.TechnicianId, (Guid?)technicianId));
+        if (updated != 1) return false;
+        transaction.Commit();
+        return true;
+    }
+
+    public bool LiberarSolicitudPendiente(Guid id, Guid technicianId) => Db.Citas
+        .Where(x => x.Id == id && x.Status == EstadoCita.Requested && x.TechnicianId == technicianId)
+        .ExecuteUpdate(setters => setters.SetProperty(x => x.TechnicianId, (Guid?)null)) == 1;
+
+    public bool ActualizarEstadoPendiente(Guid id, Guid technicianId, EstadoCita status) => Db.Citas
+        .Where(x => x.Id == id && x.Status == EstadoCita.Requested && x.TechnicianId == technicianId)
+        .ExecuteUpdate(setters => setters.SetProperty(x => x.Status, status)) == 1;
+
+    public bool CerrarServicioConfirmado(Guid id, Guid technicianId, decimal finalPrice, string serviceDetail) =>
+        Db.Citas.Where(x => x.Id == id && x.TechnicianId == technicianId &&
+            x.Status == EstadoCita.Confirmed && x.FinalPrice == null)
+            .ExecuteUpdate(setters => setters
+                .SetProperty(x => x.FinalPrice, (decimal?)finalPrice)
+                .SetProperty(x => x.ServiceDetail, serviceDetail)
+                .SetProperty(x => x.CompletedAt, (DateTimeOffset?)DateTimeOffset.UtcNow)
+                .SetProperty(x => x.Status, EstadoCita.Completed)) == 1;
+
+    public bool CerrarSinServicioConfirmado(Guid id, Guid technicianId, string reason) =>
+        Db.Citas.Where(x => x.Id == id && x.TechnicianId == technicianId &&
+            x.Status == EstadoCita.Confirmed && x.FinalPrice == null)
+            .ExecuteUpdate(setters => setters
+                .SetProperty(x => x.ServiceDetail, reason)
+                .SetProperty(x => x.Status, EstadoCita.NoService)) == 1;
+
+    public IReadOnlyList<RespuestaCita> ObtenerServiciosCerrados() => Db.Citas.AsNoTracking()
+        .Where(x => x.Status == EstadoCita.Completed && x.FinalPrice != null)
+        .Include(x => x.Technician).OrderByDescending(x => x.CompletedAt).ToList()
+        .Select(x => ConvertirRespuesta(x, false)).ToList();
 
     public bool ExisteConflictoActivo(DateTimeOffset startsAt, DateTimeOffset endsAt, Guid? excludeId = null) =>
         Db.Citas.AsNoTracking().Where(x => excludeId == null || x.Id != excludeId)
@@ -113,7 +201,10 @@ public sealed class RepositorioCitasEf(ContextoTecFast db) : RepositorioBaseEf<C
     private static RespuestaCita ConvertirRespuesta(Cita x, bool includePrice) => new(x.Id, x.QuoteId,
         x.CustomerName, x.CustomerPhone, x.Brand, x.Model, x.Issue, x.ScheduledAt, x.Status, x.Notes, x.CreatedAt,
         includePrice ? x.Quote?.MinPrice ?? x.Quote?.MaxPrice : null,
-        includePrice && x.Quote?.Reply.Contains("ficticio", StringComparison.OrdinalIgnoreCase) == true);
+        includePrice && x.Quote?.Reply.Contains("ficticio", StringComparison.OrdinalIgnoreCase) == true,
+        null, x.TechnicianId, x.Technician?.Name, x.FinalPrice, x.ServiceDetail, x.CompletedAt,
+        x.FinalPrice is { } price && x.Status == EstadoCita.Completed
+            ? PoliticaCitas.CalcularPagoTecnico(price) : null);
 }
 
 public sealed class RepositorioBloqueosHorarioEf(ContextoTecFast db) : RepositorioBaseEf<BloqueHorario>(db), IRepositorioBloqueosHorario

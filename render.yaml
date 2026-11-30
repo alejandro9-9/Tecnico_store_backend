@@ -7,11 +7,23 @@ services:
     dockerContext: .
     healthCheckPath: /health
     envVars:
-      - key: STAFF_TOKEN
-        sync: false
       - key: ADMIN_TOKEN
         sync: false
       - key: FRONTEND_ORIGIN
-        sync: false
+        value: https://fastectecfrontend.vercel.app
       - key: DATABASE_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        value: 925921163479-s4j855g8ql34pbt3dnqd663r5gfuvnnf.apps.googleusercontent.com
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: RESET_CODE_SECRET
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        value: c4llofduty1999@gmail.com
+      - key: BREVO_SENDER_NAME
+        value: TecFast
+      - key: REMINDER_JOB_TOKEN
         sync: false
