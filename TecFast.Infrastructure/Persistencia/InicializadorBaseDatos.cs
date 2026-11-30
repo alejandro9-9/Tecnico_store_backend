@@ -11,7 +11,33 @@ public sealed class InicializadorBaseDatos(ContextoTecFast db)
     public void Inicializar()
     {
         db.Database.EnsureCreated();
+        AsegurarEsquemaAutenticacion();
         CargarCatalogoInicial();
+    }
+
+    private void AsegurarEsquemaAutenticacion()
+    {
+        // EnsureCreated does not update an existing Neon database. Keep this additive patch
+        // idempotent so appointments and prices already stored there are preserved.
+        db.Database.ExecuteSqlRaw("""
+            CREATE TABLE IF NOT EXISTS users (
+                id uuid PRIMARY KEY,
+                google_subject varchar(255) NOT NULL UNIQUE,
+                email varchar(320) NOT NULL,
+                name varchar(160) NOT NULL,
+                role varchar(20) NOT NULL DEFAULT 'client',
+                is_blocked boolean NOT NULL DEFAULT false,
+                created_at timestamp with time zone NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS user_sessions (
+                id uuid PRIMARY KEY,
+                user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                token_hash varchar(64) NOT NULL UNIQUE,
+                expires_at timestamp with time zone NOT NULL
+            );
+            ALTER TABLE appointments ADD COLUMN IF NOT EXISTS user_id uuid NULL;
+            CREATE INDEX IF NOT EXISTS ix_appointments_user_id ON appointments(user_id);
+            """);
     }
 
     private void CargarCatalogoInicial()

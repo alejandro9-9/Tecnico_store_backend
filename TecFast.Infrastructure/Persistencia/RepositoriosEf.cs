@@ -83,6 +83,11 @@ public sealed class RepositorioCotizacionesEf(ContextoTecFast db) : RepositorioB
 
 public sealed class RepositorioCitasEf(ContextoTecFast db) : RepositorioBaseEf<Cita>(db), IRepositorioCitas
 {
+    public IReadOnlyList<RespuestaCita> ObtenerDelCliente(Guid userId) =>
+        Db.Citas.AsNoTracking().Where(x => x.UserId == userId).Include(x => x.Quote)
+            .OrderByDescending(x => x.ScheduledAt).ToList()
+            .Select(x => ConvertirRespuesta(x, false)).ToList();
+
     public IReadOnlyList<RespuestaCita> ObtenerCitas(bool includePrice) =>
         Db.Citas.AsNoTracking().Include(x => x.Quote).ToList()
             .OrderBy(x => x.ScheduledAt).Select(x => ConvertirRespuesta(x, includePrice)).ToList();
@@ -90,10 +95,10 @@ public sealed class RepositorioCitasEf(ContextoTecFast db) : RepositorioBaseEf<C
     public RespuestaCita? ObtenerCita(Guid id, bool includePrice) => Db.Citas.AsNoTracking()
         .Include(x => x.Quote).FirstOrDefault(x => x.Id == id) is { } appointment ? ConvertirRespuesta(appointment, includePrice) : null;
 
-    public RespuestaCita Crear(NuevaCita request, string brand, string model, string issue, DateTimeOffset scheduledAt)
+    public RespuestaCita Crear(NuevaCita request, string brand, string model, string issue, DateTimeOffset scheduledAt, Guid? userId)
     {
         var entity = new Cita(request.QuoteId, request.CustomerName, request.CustomerPhone, brand, model,
-            issue, scheduledAt, EstadoCita.Requested, request.Notes ?? "", DateTimeOffset.UtcNow);
+            issue, scheduledAt, EstadoCita.Requested, request.Notes ?? "", DateTimeOffset.UtcNow, userId);
         Db.Citas.Add(entity); Db.SaveChanges();
         return ConvertirRespuesta(entity, false);
     }

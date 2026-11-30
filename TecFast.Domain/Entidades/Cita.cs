@@ -7,7 +7,8 @@ public sealed class Cita : Entidad
     private Cita() { }
 
     public Cita(Guid? quoteId, string customerName, string customerPhone, string brand, string model,
-        string issue, DateTimeOffset scheduledAt, EstadoCita status, string notes, DateTimeOffset createdAt)
+        string issue, DateTimeOffset scheduledAt, EstadoCita status, string notes, DateTimeOffset createdAt,
+        Guid? userId = null)
     {
         QuoteId = quoteId;
         CustomerName = customerName.Trim();
@@ -19,9 +20,11 @@ public sealed class Cita : Entidad
         Status = status;
         Notes = notes.Trim();
         CreatedAt = createdAt;
+        UserId = userId;
     }
 
     public Guid? QuoteId { get; private set; }
+    public Guid? UserId { get; private set; }
     public string CustomerName { get; private set; } = "";
     public string CustomerPhone { get; private set; } = "";
     public string Brand { get; private set; } = "";

@@ -8,7 +8,7 @@ public sealed class ServicioCitas(
     IRepositorioCatalogoReparaciones catalog,
     IServicioDisponibilidad availability) : IServicioCitas
 {
-    public ResultadoOperacion<RespuestaCita> Crear(NuevaCita request)
+    public ResultadoOperacion<RespuestaCita> Crear(NuevaCita request, Guid? userId = null)
     {
         if (string.IsNullOrWhiteSpace(request.CustomerName) || request.CustomerName.Trim().Length < 2 || request.CustomerName.Length > 120)
             return ResultadoOperacion<RespuestaCita>.Fail(422, "Indica el nombre del cliente.");
@@ -35,8 +35,10 @@ public sealed class ServicioCitas(
 
         if (availability.Validar(scheduled, scheduled.AddHours(1)) is { } error)
             return ResultadoOperacion<RespuestaCita>.Fail(409, error);
-        return ResultadoOperacion<RespuestaCita>.Created(appointments.Crear(request, brand, model, issue, scheduled.ToUniversalTime()));
+        return ResultadoOperacion<RespuestaCita>.Created(appointments.Crear(request, brand, model, issue, scheduled.ToUniversalTime(), userId));
     }
+
+    public IReadOnlyList<RespuestaCita> ObtenerDelCliente(Guid userId) => appointments.ObtenerDelCliente(userId);
 
     public IReadOnlyList<RespuestaCita> ObtenerParaTecnico() => appointments.ObtenerCitas(includePrice: false);
 

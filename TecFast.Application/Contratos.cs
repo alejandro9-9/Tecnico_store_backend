@@ -40,7 +40,8 @@ public interface IServicioCatalogo
 public interface IServicioCotizaciones { ResultadoOperacion<RespuestaCotizacion> CrearCotizacion(SolicitudChat request); }
 public interface IServicioCitas
 {
-    ResultadoOperacion<RespuestaCita> Crear(NuevaCita request);
+    ResultadoOperacion<RespuestaCita> Crear(NuevaCita request, Guid? userId = null);
+    IReadOnlyList<RespuestaCita> ObtenerDelCliente(Guid userId);
     IReadOnlyList<RespuestaCita> ObtenerParaTecnico();
     ResultadoOperacion<RespuestaCita> DecidirDisponibilidad(Guid id, string status);
 }
