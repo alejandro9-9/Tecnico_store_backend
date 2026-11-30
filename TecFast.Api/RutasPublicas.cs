@@ -10,7 +10,8 @@ internal static class RutasPublicas
         app.MapGet("/api/services", (IServicioCatalogo catalog) => Results.Ok(catalog.ObtenerServicios()));
         app.MapGet("/api/symptoms", (IServicioCatalogo catalog) => Results.Ok(catalog.ObtenerSintomas()));
         app.MapGet("/api/models", (IServicioCatalogo catalog) => Results.Ok(catalog.ObtenerModelos()));
-        app.MapPost("/api/chat", (SolicitudChat request, IServicioCotizaciones quotes) => Http.Convertir(quotes.CrearCotizacion(request)));
+        app.MapPost("/api/chat", (SolicitudChat request, IServicioCotizaciones quotes) => Http.Convertir(quotes.CrearCotizacion(request)))
+            .RequireRateLimiting("public-chat");
         app.MapPost("/api/appointments", async (NuevaCita request, IServicioCitas appointments,
             IServicioIdentidad identity, INotificadorCitas notifier, HttpContext context) =>
         {
@@ -21,6 +22,6 @@ internal static class RutasPublicas
             if (result.Succeeded)
                 await notifier.EnviarAsync(result.Value!.Id, EventoCita.Solicitada);
             return Http.Convertir(result, appointment => $"/api/appointments/{appointment.Id}");
-        });
+        }).RequireRateLimiting("public-booking");
     }
 }

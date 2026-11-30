@@ -44,7 +44,7 @@ También se puede crear una cuenta de cliente mediante `POST /api/auth/register`
 
 ## Correo transaccional con Brevo
 
-En Render configura `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` (remitente verificado en Brevo), `BREVO_SENDER_NAME` y `FRONTEND_URL` (origen público de Vercel, sin ruta). La clave se usa solo en el backend; nunca la agregues como variable `VITE_`. Las variables aparecen en `render.yaml` como valores pendientes de configurar. En local, `FRONTEND_URL` puede ser `http://localhost:5173`.
+En Render configura `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` (remitente verificado en Brevo) y `BREVO_SENDER_NAME`. La clave se usa solo en el backend; nunca la agregues como variable `VITE_`. `FRONTEND_URL` no es necesaria: la API no genera enlaces a partir de ella.
 
 `POST /api/auth/password/forgot` recibe `{ "email": "..." }` y responde igual si la cuenta existe o no. Para cuentas activas que usan contraseña, Brevo envía un código aleatorio de seis dígitos válido durante diez minutos. `POST /api/auth/password/reset` recibe `{ "email": "...", "code": "000000", "password": "..." }`, cambia la contraseña y revoca las sesiones anteriores. El código se puede usar una sola vez y se almacena como HMAC con sal aleatoria; configura `RESET_CODE_SECRET` con un valor aleatorio exclusivo de al menos 32 caracteres en Render, además de `BREVO_API_KEY` y un remitente verificado. No copies este secreto al frontend ni lo cambies mientras haya códigos vigentes. Sin correo o secreto configurado, la API responde 503.
 
@@ -56,12 +56,20 @@ El recordatorio se envía al correo de la cuenta o al correo indicado por el inv
 
 Para activar la revisión periódica, configura el mismo valor aleatorio largo como `REMINDER_JOB_TOKEN` en Render y como secreto del repositorio GitHub. Agrega la variable de repositorio `REMINDER_API_URL` con el origen público de Render (por ejemplo, `https://tecfast-api-5n76.onrender.com`, sin ruta). El workflow `.github/workflows/plan-reminders.yml` llama cada seis horas a `POST /api/internal/reminders/plan` con el encabezado `X-Reminder-Token`; también admite ejecución manual. GitHub ejecuta los workflows programados desde la rama predeterminada, así que este archivo debe llegar a `main` para activar el cron. El endpoint devuelve `401` si el token no coincide y `503` si falta la configuración.
 
-Render publica esta API como servicio Docker. La base de datos vive en Neon, separada del contenedor, por lo que los datos no dependen del sistema de archivos efímero de Render. En Render configura `DATABASE_URL`, `ADMIN_TOKEN` y `FRONTEND_ORIGIN`.
+Render publica esta API como servicio Docker. La base de datos vive en Neon, separada del contenedor, por lo que los datos no dependen del sistema de archivos efímero de Render. En producción `FRONTEND_ORIGIN` es obligatorio: admite orígenes HTTPS separados por comas, sin rutas. La API rechaza su ausencia o un valor comodín. En desarrollo acepta `localhost:5173` y `localhost:5174` si se omite la variable. La conexión PostgreSQL debe exigir TLS; si se configura `ADMIN_TOKEN` o `REMINDER_JOB_TOKEN`, cada uno debe tener al menos 32 caracteres. Los límites por IP usan `CF-Connecting-IP` solo cuando Render indica `RENDER=true` para este servicio web público; fuera de Render usan la dirección de la conexión. El chat admite 30 solicitudes por minuto y la reserva cinco por hora por IP. Las peticiones HTTP tienen un límite de 256 KiB.
 
 ## Despliegue en Render + Neon
 
 1. Crea un proyecto PostgreSQL en Neon y copia la cadena pooled desde **Connect**.
 2. En el servicio `tecfast-api` de Render agrega esa cadena como `DATABASE_URL`.
-3. Configura `FRONTEND_ORIGIN` con la URL final de Vercel.
-4. Configura `ADMIN_TOKEN` y `GOOGLE_CLIENT_ID`; los técnicos acceden con su propia cuenta y rol.
+3. Configura `FRONTEND_ORIGIN=https://fastectecfrontend.vercel.app` (agrega otros orígenes HTTPS separados por comas solo si usarás dominios adicionales).
+4. Configura `GOOGLE_CLIENT_ID` con el mismo ID público usado por Vercel. `ADMIN_TOKEN` es opcional para recuperación administrativa por API y debe ser aleatorio; los técnicos acceden con su propia cuenta y rol.
 5. Despliega el backend; `EnsureCreated()` crea las tablas y el inicializador carga los CSV.
+
+Variables de la release en Render: `DATABASE_URL` (Neon, secreto), `FRONTEND_ORIGIN` (Vercel, obligatorio), `GOOGLE_CLIENT_ID` (ID público), `BREVO_API_KEY` (secreto), `BREVO_SENDER_EMAIL` (remitente verificado), `BREVO_SENDER_NAME` (nombre visible) y `RESET_CODE_SECRET` (secreto aleatorio de 32 caracteres o más). Los valores públicos de origen, ID de Google y remitente están declarados en `render.yaml`; comprueba que el Blueprint se haya sincronizado antes de publicar. `BOOTSTRAP_ADMIN_EMAIL` solo se usa para crear el primer administrador y puede retirarse después. Para recordar citas con más de 72 horas de anticipación, configura también `REMINDER_JOB_TOKEN` en Render y como secreto de GitHub, además de `REMINDER_API_URL` como variable del repositorio GitHub. No copies secretos al frontend ni al repositorio.
+
+## Validación y publicación de release
+
+La CI de GitHub ejecuta restauración con auditoría de NuGet, pruebas y publicación de la API en cada push a `release/*`, `develop` o `main` y en PR hacia `develop` o `main`. Para repetirla localmente: `dotnet restore TecFast.sln -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low -p:TreatWarningsAsErrors=true`, `dotnet test TecFast.sln -c Release --no-restore` y `dotnet publish TecFast.Api/TecFast.Api.csproj -c Release --no-restore`.
+
+Antes de fusionar `release/*` a `main`, comprueba en Render los secretos `DATABASE_URL`, `BREVO_API_KEY`, `RESET_CODE_SECRET` y, si usas el job de recordatorios, `REMINDER_JOB_TOKEN` idéntico al secreto de GitHub. Verifica también que `DATABASE_URL` exija TLS y que `ADMIN_TOKEN`, si existe, tenga al menos 32 caracteres. La CI no despliega ni lee secretos de producción; Render publica desde `main` cuando se fusiona la release. Después, revisa `/health`, CORS desde el dominio de Vercel, inicio de sesión, reserva y correo de recuperación. El job de recordatorios solo estará operativo cuando su secreto coincida en GitHub y Render.
