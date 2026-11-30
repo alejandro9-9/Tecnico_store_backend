@@ -127,6 +127,7 @@ internal static class RutasIdentidad
             if (user is null) return Results.Unauthorized();
             if (!appointments.Reclamar(request.AppointmentId, request.ClaimToken ?? "", user.Id))
                 return Results.Json(new { detail = "No se pudo vincular esta cita con tu cuenta." }, statusCode: 409);
+            await reminders.CancelarCitaAsync(request.AppointmentId);
             await notifier.EnviarAsync(request.AppointmentId, EventoCita.Vinculada);
             await reminders.PlanificarCitaAsync(request.AppointmentId);
             return Results.NoContent();
