@@ -6,15 +6,17 @@ public sealed class Usuario : Entidad
 {
     private Usuario() { }
 
-    public Usuario(string googleSubject, string email, string name)
+    public Usuario(string? googleSubject, string email, string name, string? passwordHash = null)
     {
         GoogleSubject = googleSubject;
         Email = email;
         Name = name;
+        PasswordHash = passwordHash;
         CreatedAt = DateTimeOffset.UtcNow;
     }
 
-    public string GoogleSubject { get; private set; } = "";
+    public string? GoogleSubject { get; private set; }
+    public string? PasswordHash { get; private set; }
     public string Email { get; private set; } = "";
     public string Name { get; private set; } = "";
     public string Role { get; private set; } = "client";

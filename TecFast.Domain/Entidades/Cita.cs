@@ -8,7 +8,7 @@ public sealed class Cita : Entidad
 
     public Cita(Guid? quoteId, string customerName, string customerPhone, string brand, string model,
         string issue, DateTimeOffset scheduledAt, EstadoCita status, string notes, DateTimeOffset createdAt,
-        Guid? userId = null)
+        Guid? userId = null, string? claimTokenHash = null)
     {
         QuoteId = quoteId;
         CustomerName = customerName.Trim();
@@ -21,10 +21,12 @@ public sealed class Cita : Entidad
         Notes = notes.Trim();
         CreatedAt = createdAt;
         UserId = userId;
+        ClaimTokenHash = claimTokenHash;
     }
 
     public Guid? QuoteId { get; private set; }
     public Guid? UserId { get; private set; }
+    public string? ClaimTokenHash { get; private set; }
     public string CustomerName { get; private set; } = "";
     public string CustomerPhone { get; private set; } = "";
     public string Brand { get; private set; } = "";
@@ -35,6 +37,14 @@ public sealed class Cita : Entidad
     public string Notes { get; private set; } = "";
     public DateTimeOffset CreatedAt { get; private set; }
     public CotizacionReparacion? Quote { get; private set; }
+
+    public bool Reclamar(Guid userId, string tokenHash)
+    {
+        if (UserId is not null || ClaimTokenHash != tokenHash) return false;
+        UserId = userId;
+        ClaimTokenHash = null;
+        return true;
+    }
 
     public bool DecidirDisponibilidad(EstadoCita status)
     {

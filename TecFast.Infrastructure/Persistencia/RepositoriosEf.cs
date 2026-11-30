@@ -3,6 +3,8 @@ using TecFast.Application;
 using TecFast.Application.Abstracciones.Repositorios;
 using TecFast.Domain;
 using TecFast.Domain.Entidades;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 
 namespace TecFast.Infrastructure.Persistencia;
@@ -97,10 +99,23 @@ public sealed class RepositorioCitasEf(ContextoTecFast db) : RepositorioBaseEf<C
 
     public RespuestaCita Crear(NuevaCita request, string brand, string model, string issue, DateTimeOffset scheduledAt, Guid? userId)
     {
+        var claimToken = userId is null ? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            .TrimEnd('=').Replace('+', '-').Replace('/', '_') : null;
+        var claimHash = claimToken is null ? null : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(claimToken)));
         var entity = new Cita(request.QuoteId, request.CustomerName, request.CustomerPhone, brand, model,
-            issue, scheduledAt, EstadoCita.Requested, request.Notes ?? "", DateTimeOffset.UtcNow, userId);
+            issue, scheduledAt, EstadoCita.Requested, request.Notes ?? "", DateTimeOffset.UtcNow, userId, claimHash);
         Db.Citas.Add(entity); Db.SaveChanges();
-        return ConvertirRespuesta(entity, false);
+        return ConvertirRespuesta(entity, false) with { ClaimToken = claimToken };
+    }
+
+    public bool Reclamar(Guid appointmentId, string claimToken, Guid userId)
+    {
+        if (claimToken.Length != 43) return false;
+        var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(claimToken)));
+        var appointment = Db.Citas.FirstOrDefault(x => x.Id == appointmentId && x.UserId == null && x.ClaimTokenHash == tokenHash);
+        if (appointment is null || !appointment.Reclamar(userId, tokenHash)) return false;
+        Db.SaveChanges();
+        return true;
     }
 
     public bool ActualizarEstadoPendiente(Guid id, EstadoCita status)

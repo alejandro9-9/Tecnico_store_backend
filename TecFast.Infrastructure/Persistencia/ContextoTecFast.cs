@@ -71,6 +71,7 @@ public sealed class ContextoTecFast(DbContextOptions<ContextoTecFast> options) :
                 .HasConversion(value => Estados.ToSnakeCase(value), value => Estados.Parse<EstadoCita>(value));
             entity.HasIndex(x => x.ScheduledAt);
             entity.Property(x => x.UserId).HasColumnName("user_id");
+            entity.Property(x => x.ClaimTokenHash).HasColumnName("claim_token_hash").HasMaxLength(64);
             entity.HasIndex(x => x.UserId);
         });
         modelBuilder.Entity<Usuario>(entity =>
@@ -78,8 +79,9 @@ public sealed class ContextoTecFast(DbContextOptions<ContextoTecFast> options) :
             entity.ToTable("users");
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.GoogleSubject).HasColumnName("google_subject").HasMaxLength(255).IsRequired();
+            entity.Property(x => x.GoogleSubject).HasColumnName("google_subject").HasMaxLength(255);
             entity.HasIndex(x => x.GoogleSubject).IsUnique();
+            entity.Property(x => x.PasswordHash).HasColumnName("password_hash").HasMaxLength(256);
             entity.Property(x => x.Email).HasColumnName("email").HasMaxLength(320).IsRequired();
             entity.Property(x => x.Name).HasColumnName("name").HasMaxLength(160).IsRequired();
             entity.Property(x => x.Role).HasColumnName("role").HasMaxLength(20).IsRequired();

@@ -38,7 +38,37 @@ internal static class RutasIdentidad
             {
                 return Results.Json(new { detail = "Esta cuenta está bloqueada. Contacta al taller." }, statusCode: 403);
             }
-        });
+            catch (CuentaExistenteException error)
+            {
+                return Results.Json(new { detail = error.Message }, statusCode: 409);
+            }
+        }).RequireRateLimiting("account-access");
+
+        app.MapPost("/api/auth/register", (RegistroCorreo request, IServicioIdentidad identity, HttpContext context) =>
+        {
+            try
+            {
+                context.Response.Headers.CacheControl = "no-store";
+                return Results.Ok(identity.RegistrarConCorreo(request));
+            }
+            catch (DatosCuentaInvalidosException error) { return Results.Json(new { detail = error.Message }, statusCode: 422); }
+            catch (CuentaExistenteException error) { return Results.Json(new { detail = error.Message }, statusCode: 409); }
+        }).RequireRateLimiting("account-access");
+
+        app.MapPost("/api/auth/email", (AccesoCorreo request, IServicioIdentidad identity, HttpContext context) =>
+        {
+            try
+            {
+                context.Response.Headers.CacheControl = "no-store";
+                return Results.Ok(identity.IniciarConCorreo(request));
+            }
+            catch (DatosCuentaInvalidosException) { return Results.Unauthorized(); }
+            catch (CredencialesInvalidasException) { return Results.Unauthorized(); }
+            catch (AccesoBloqueadoException)
+            {
+                return Results.Json(new { detail = "Esta cuenta está bloqueada. Contacta al taller." }, statusCode: 403);
+            }
+        }).RequireRateLimiting("account-access");
 
         app.MapGet("/api/auth/me", (HttpContext context, IServicioIdentidad identity) =>
         {
@@ -59,6 +89,15 @@ internal static class RutasIdentidad
         {
             var user = identity.ObtenerUsuario(LeerBearer(context));
             return user is null ? Results.Unauthorized() : Results.Ok(appointments.ObtenerDelCliente(user.Id));
+        });
+
+        app.MapPost("/api/me/appointments/claim", (ReclamarCita request, HttpContext context,
+            IServicioIdentidad identity, IServicioCitas appointments) =>
+        {
+            var user = identity.ObtenerUsuario(LeerBearer(context));
+            if (user is null) return Results.Unauthorized();
+            return appointments.Reclamar(request.AppointmentId, request.ClaimToken ?? "", user.Id)
+                ? Results.NoContent() : Results.Json(new { detail = "No se pudo vincular esta cita con tu cuenta." }, statusCode: 409);
         });
     }
 

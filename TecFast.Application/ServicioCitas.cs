@@ -40,6 +40,9 @@ public sealed class ServicioCitas(
 
     public IReadOnlyList<RespuestaCita> ObtenerDelCliente(Guid userId) => appointments.ObtenerDelCliente(userId);
 
+    public bool Reclamar(Guid appointmentId, string claimToken, Guid userId) =>
+        appointments.Reclamar(appointmentId, claimToken, userId);
+
     public IReadOnlyList<RespuestaCita> ObtenerParaTecnico() => appointments.ObtenerCitas(includePrice: false);
 
     public ResultadoOperacion<RespuestaCita> DecidirDisponibilidad(Guid id, string status)
