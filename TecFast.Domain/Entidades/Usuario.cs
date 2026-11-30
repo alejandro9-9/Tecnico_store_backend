@@ -28,4 +28,7 @@ public sealed class Usuario : Entidad
         Email = email;
         Name = name;
     }
+
+    public void CambiarRol(string role) => Role = role;
+    public void CambiarBloqueo(bool blocked) => IsBlocked = blocked;
 }
