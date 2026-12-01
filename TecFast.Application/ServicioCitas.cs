@@ -8,6 +8,8 @@ public sealed class ServicioCitas(
     IRepositorioCatalogoReparaciones catalog,
     IServicioDisponibilidad availability) : IServicioCitas
 {
+    private const string HorarioAtencion = "El horario de atención es de lunes a sábado de 9:00 a 21:00 y domingos de 11:00 a 13:00 (hora de Perú). Cada cita dura una hora.";
+
     public ResultadoOperacion<RespuestaCita> Crear(NuevaCita request, Guid? userId = null)
     {
         if (string.IsNullOrWhiteSpace(request.CustomerName) || request.CustomerName.Trim().Length < 2 || request.CustomerName.Length > 120)
@@ -20,6 +22,8 @@ public sealed class ServicioCitas(
         var scheduled = PoliticaCitas.ConvertirHoraLima(request.ScheduledAt);
         if (scheduled <= PoliticaCitas.ConvertirHoraLima(DateTimeOffset.UtcNow))
             return ResultadoOperacion<RespuestaCita>.Fail(422, "La fecha y hora de la cita deben ser futuras.");
+        if (!PoliticaCitas.EstaDentroDelHorario(scheduled, scheduled.AddHours(1)))
+            return ResultadoOperacion<RespuestaCita>.Fail(422, HorarioAtencion);
         var brand = request.Brand.Trim(); var model = request.Model.Trim(); var issue = request.Issue.Trim();
         if (request.QuoteId is Guid quoteId)
         {
@@ -76,6 +80,8 @@ public sealed class ServicioCitas(
         if (parsedStatus == EstadoCita.Confirmed)
         {
             var start = PoliticaCitas.ConvertirHoraLima(appointment.ScheduledAt);
+            if (!PoliticaCitas.EstaDentroDelHorario(start, start.AddHours(1)))
+                return ResultadoOperacion<RespuestaCita>.Fail(409, HorarioAtencion);
             if (availability.Validar(start, start.AddHours(1), id) is { } error)
                 return ResultadoOperacion<RespuestaCita>.Fail(409, error);
         }

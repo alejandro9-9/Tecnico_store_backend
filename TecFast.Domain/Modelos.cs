@@ -21,6 +21,18 @@ public static class PoliticaCitas
     public static bool SeSuperponen(DateTimeOffset aStart, DateTimeOffset aEnd, DateTimeOffset bStart, DateTimeOffset bEnd)
         => aStart < bEnd && bStart < aEnd;
     public static DateTimeOffset ConvertirHoraLima(DateTimeOffset value) => value.ToOffset(TimeSpan.FromHours(-5));
+
+    public static bool EstaDentroDelHorario(DateTimeOffset startsAt, DateTimeOffset endsAt)
+    {
+        var inicio = ConvertirHoraLima(startsAt);
+        var fin = ConvertirHoraLima(endsAt);
+        if (fin <= inicio || inicio.Date != fin.Date) return false;
+
+        var domingo = inicio.DayOfWeek == DayOfWeek.Sunday;
+        var apertura = TimeSpan.FromHours(domingo ? 11 : 9);
+        var cierre = TimeSpan.FromHours(domingo ? 13 : 21);
+        return inicio.TimeOfDay >= apertura && fin.TimeOfDay <= cierre;
+    }
 }
 
 

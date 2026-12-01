@@ -68,6 +68,10 @@ Render publica esta API como servicio Docker. La base de datos vive en Neon, sep
 
 Variables de la release en Render: `DATABASE_URL` (Neon, secreto), `FRONTEND_ORIGIN` (Vercel, obligatorio), `GOOGLE_CLIENT_ID` (ID público), `BREVO_API_KEY` (secreto), `BREVO_SENDER_EMAIL` (remitente verificado), `BREVO_SENDER_NAME` (nombre visible) y `RESET_CODE_SECRET` (secreto aleatorio de 32 caracteres o más). Los valores públicos de origen, ID de Google y remitente están declarados en `render.yaml`; comprueba que el Blueprint se haya sincronizado antes de publicar. `BOOTSTRAP_ADMIN_EMAIL` solo se usa para crear el primer administrador y puede retirarse después. Para recordar citas con más de 72 horas de anticipación, configura también `REMINDER_JOB_TOKEN` en Render y como secreto de GitHub, además de `REMINDER_API_URL` como variable del repositorio GitHub. No copies secretos al frontend ni al repositorio.
 
+## Horario de atención
+
+La API acepta solicitudes de cita de una hora en horario de Perú: de lunes a sábado de 9:00 a 21:00 y domingos de 11:00 a 13:00. La última cita puede comenzar a las 20:00 o 12:00, respectivamente. Se comprueba el horario tanto al crear la solicitud como al confirmarla; las reservas fuera de horario reciben un error. Los bloqueos administrativos pueden cubrir cualquier intervalo y siguen impidiendo reservas dentro del horario de atención.
+
 ## Validación y publicación de release
 
 La CI de GitHub ejecuta restauración con auditoría de NuGet, pruebas y publicación de la API en cada push a `release/*`, `develop` o `main` y en PR hacia `develop` o `main`. Para repetirla localmente: `dotnet restore TecFast.sln -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low -p:TreatWarningsAsErrors=true`, `dotnet test TecFast.sln -c Release --no-restore` y `dotnet publish TecFast.Api/TecFast.Api.csproj -c Release --no-restore`.
